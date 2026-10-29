@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Parcel Delivery Tracking
 
 SEP3 project in Software Technology Engineering at VIA University College.
@@ -55,3 +56,7 @@ dotnet run --project frontend/ParcelDeliveryTracking.Frontend.csproj --launch-pr
 | PostgreSQL | `localhost:5432` by default |
 
 For IDE instructions and component details, see the [frontend](frontend/README.md), [application server](application-server/README.md) and [data server](data-server/README.md) READMEs.
+=======
+# parcel-delivery-tracking
+3rd semester Software Technology Engineering group project
+>>>>>>> 4450525e55f936bf21a28aa35d1b48beebb43512
