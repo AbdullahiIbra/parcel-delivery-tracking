@@ -1,0 +1,86 @@
+@page "/update-status"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+<PageTitle>Update shipment status</PageTitle>
+
+<h1>Update shipment status</h1>
+
+<div class="mb-3">
+    <label for="tracking-number" class="form-label">
+        Tracking number
+    </label>
+
+    <input id="tracking-number"
+           class="form-control"
+           @bind="trackingNumber" />
+</div>
+
+<div class="mb-3">
+    <label for="status" class="form-label">New status</label>
+
+    <select id="status"
+            class="form-select"
+            @bind="request.Status">
+        <option value="Registered">Registered</option>
+        <option value="In Transit">In Transit</option>
+        <option value="Out for Delivery">Out for Delivery</option>
+        <option value="Delivered">Delivered</option>
+    </select>
+</div>
+
+<button class="btn btn-primary" @onclick="UpdateStatusAsync">
+    Update status
+</button>
+
+@if (successMessage != "")
+{
+    <div class="alert alert-success mt-3">
+        @successMessage
+    </div>
+}
+
+@if (errorMessage != "")
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+@code {
+    private string trackingNumber = "";
+    private string successMessage = "";
+    private string errorMessage = "";
+
+    private UpdateShipmentStatusDto request =
+        new UpdateShipmentStatusDto
+        {
+            Status = "Registered"
+        };
+
+    private async Task UpdateStatusAsync()
+    {
+        successMessage = "";
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(trackingNumber))
+        {
+            errorMessage = "Please enter a tracking number";
+            return;
+        }
+
+        try
+        {
+            await ShipmentService.UpdateShipmentStatusAsync(
+                trackingNumber.Trim(),
+                request);
+
+            successMessage = "Shipment status updated";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Could not update shipment status: " + ex.Message;
+        }
+    }
+}

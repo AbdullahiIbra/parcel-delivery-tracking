@@ -1,0 +1,40 @@
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">Parcel Delivery Tracking System</a>
+    </div>
+</div>
+
+<input type="checkbox"
+       title="Navigation menu"
+       class="navbar-toggler"/>
+
+<div class="nav-scrollable"
+     onclick="document.querySelector('.navbar-toggler').click()">
+
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="track-shipment">
+                <span class="bi bi-list-nested-nav-menu"
+                      aria-hidden="true"></span>
+                Track shipment
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="update-status">
+                <span class="bi bi-plus-square-fill-nav-menu"
+                      aria-hidden="true"></span>
+                Update status
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="create-shipment">
+                <span class="bi bi-plus-square-fill-nav-menu"
+                      aria-hidden="true"></span>
+                Register shipment
+            </NavLink>
+        </div>
+
+    </nav>
+</div>

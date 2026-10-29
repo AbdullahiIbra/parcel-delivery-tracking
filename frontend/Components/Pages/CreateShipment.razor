@@ -1,0 +1,73 @@
+@page "/create-shipment"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+<PageTitle>Register shipment</PageTitle>
+
+<h1>Register shipment</h1>
+
+<div class="mb-3">
+    <label for="sender" class="form-label">Sender</label>
+    <input id="sender"
+           class="form-control"
+           @bind="request.Sender" />
+</div>
+
+<div class="mb-3">
+    <label for="recipient" class="form-label">Recipient</label>
+    <input id="recipient"
+           class="form-control"
+           @bind="request.Recipient" />
+</div>
+
+<button class="btn btn-primary" @onclick="RegisterShipmentAsync">
+    Register shipment
+</button>
+
+@if (successMessage != "")
+{
+    <div class="alert alert-success mt-3">
+        @successMessage
+    </div>
+}
+
+@if (errorMessage != "")
+{
+    <div class="alert alert-danger mt-3">
+        @errorMessage
+    </div>
+}
+
+@code {
+    private CreateShipmentDto request = new CreateShipmentDto();
+
+    private string successMessage = "";
+    private string errorMessage = "";
+
+    private async Task RegisterShipmentAsync()
+    {
+        successMessage = "";
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(request.Sender) ||
+            string.IsNullOrWhiteSpace(request.Recipient))
+        {
+            errorMessage = "Please enter the sender and recipient";
+            return;
+        }
+
+        try
+        {
+            ShipmentDto shipment =
+                await ShipmentService.CreateShipmentAsync(request);
+
+            successMessage =
+                $"Shipment registered. Tracking number: {shipment.TrackingNumber}";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Could not register shipment: " + ex.Message;
+        }
+    }
+}

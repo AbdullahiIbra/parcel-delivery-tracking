@@ -1,0 +1,21 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ParcelDeliveryTracking.Frontend", "frontend\ParcelDeliveryTracking.Frontend.csproj", "{C85B9D88-6FE5-4C3F-A75F-4D96412BF24A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ParcelDeliveryTracking.DataServer", "data-server\ParcelDeliveryTracking.DataServer.csproj", "{10B13BBD-3943-4C10-BC1B-119B1E3BBAB0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C85B9D88-6FE5-4C3F-A75F-4D96412BF24A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C85B9D88-6FE5-4C3F-A75F-4D96412BF24A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C85B9D88-6FE5-4C3F-A75F-4D96412BF24A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C85B9D88-6FE5-4C3F-A75F-4D96412BF24A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{10B13BBD-3943-4C10-BC1B-119B1E3BBAB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{10B13BBD-3943-4C10-BC1B-119B1E3BBAB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{10B13BBD-3943-4C10-BC1B-119B1E3BBAB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{10B13BBD-3943-4C10-BC1B-119B1E3BBAB0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

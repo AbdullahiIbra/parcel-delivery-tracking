@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/target/
+**/.idea/
+**/.DS_Store
+*.iml
+_ReSharper.Caches/
+.env
+.env.*
