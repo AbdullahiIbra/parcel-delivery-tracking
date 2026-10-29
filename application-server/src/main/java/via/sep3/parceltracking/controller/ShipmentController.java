@@ -21,6 +21,7 @@ import java.net.URI;
 public class ShipmentController {
 
     private final ShipmentService service;
+    private final int test;
 
     public ShipmentController(ShipmentService service) {
         this.service = service;
