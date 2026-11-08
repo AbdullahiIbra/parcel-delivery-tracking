@@ -1,0 +1,483 @@
+{
+  "configuration" : {
+    "scope" : "SoftwareSystem"
+  },
+  "description" : "System context, container and application server component views, based on the project requirements and approved PoC.",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedDate" : "2026-11-08T12:01:04Z",
+  "model" : {
+    "people" : [ {
+      "description" : "A person receiving parcels.",
+      "id" : "1",
+      "name" : "Customer",
+      "properties" : {
+        "structurizr.dsl.identifier" : "customer"
+      },
+      "relationships" : [ {
+        "description" : "Manages own account and views shipments, status and tracking history",
+        "destinationId" : "4",
+        "id" : "10",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Manages own account, tracks shipments and views notifications",
+        "destinationId" : "5",
+        "id" : "14",
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "HTTP(S) / SignalR"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "A delivery company employee who processes parcels at distribution centers.",
+      "id" : "2",
+      "name" : "Employee",
+      "properties" : {
+        "structurizr.dsl.identifier" : "employee"
+      },
+      "relationships" : [ {
+        "description" : "Registers shipments, records arrivals and departures, and updates statuses",
+        "destinationId" : "4",
+        "id" : "11",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Registers shipments, records movements and updates statuses",
+        "destinationId" : "5",
+        "id" : "15",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "HTTP(S) / SignalR"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "A delivery company administrator who manages users and distribution centers.",
+      "id" : "3",
+      "name" : "Administrator",
+      "properties" : {
+        "structurizr.dsl.identifier" : "administrator"
+      },
+      "relationships" : [ {
+        "description" : "Manages user accounts and distribution centers",
+        "destinationId" : "4",
+        "id" : "12",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Manages user accounts and distribution centers",
+        "destinationId" : "5",
+        "id" : "16",
+        "sourceId" : "3",
+        "tags" : "Relationship",
+        "technology" : "HTTP(S) / SignalR"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "Server-side web interface for customers, employees and administrators. Retrieves tracking information and notifications via REST.",
+        "documentation" : { },
+        "id" : "5",
+        "name" : "Blazor Frontend",
+        "properties" : {
+          "structurizr.dsl.identifier" : "frontend"
+        },
+        "relationships" : [ {
+          "description" : "Submits requests and retrieves tracking data and notifications",
+          "destinationId" : "6",
+          "id" : "17",
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "REST / HTTP / JSON"
+        }, {
+          "description" : "Creates, tracks and updates shipments",
+          "destinationId" : "22",
+          "id" : "26",
+          "sourceId" : "5",
+          "tags" : "Relationship,C3 call",
+          "technology" : "REST / HTTP / JSON"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "C# / Blazor Interactive Server"
+      }, {
+        "components" : [ {
+          "description" : "Accepts create, track and status-update requests; validates input and returns HTTP responses and errors.",
+          "documentation" : { },
+          "id" : "22",
+          "name" : "Shipment REST API",
+          "properties" : {
+            "structurizr.dsl.identifier" : "shipmentApi"
+          },
+          "relationships" : [ {
+            "description" : "Calls shipment operations",
+            "destinationId" : "23",
+            "id" : "27",
+            "sourceId" : "22",
+            "tags" : "Relationship,C3 call",
+            "technology" : "Java method calls"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Java / Spring MVC"
+        }, {
+          "description" : "Coordinates shipment operations and enforces allowed status transitions.",
+          "documentation" : { },
+          "id" : "23",
+          "name" : "Shipment Service",
+          "properties" : {
+            "structurizr.dsl.identifier" : "shipmentService"
+          },
+          "relationships" : [ {
+            "description" : "Creates, reads and updates shipments",
+            "destinationId" : "24",
+            "id" : "28",
+            "sourceId" : "23",
+            "tags" : "Relationship,C3 call",
+            "technology" : "Java method calls"
+          }, {
+            "description" : "After successful status save",
+            "destinationId" : "25",
+            "id" : "30",
+            "sourceId" : "23",
+            "tags" : "Relationship,C3 call",
+            "technology" : "Java method call"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Java / Spring Service"
+        }, {
+          "description" : "Calls the data server through the generated shipment service stub.",
+          "documentation" : { },
+          "id" : "24",
+          "name" : "Shipment gRPC Client",
+          "properties" : {
+            "structurizr.dsl.identifier" : "shipmentGrpcClient"
+          },
+          "relationships" : [ {
+            "description" : "Calls shipment operations",
+            "destinationId" : "7",
+            "id" : "29",
+            "sourceId" : "24",
+            "tags" : "Relationship,C3 call",
+            "technology" : "gRPC / HTTP/2 / Protobuf"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Java / gRPC / Protobuf"
+        }, {
+          "description" : "Publishes status change events after a successful status save.",
+          "documentation" : { },
+          "id" : "25",
+          "name" : "Status Event Publisher",
+          "properties" : {
+            "structurizr.dsl.identifier" : "statusPublisher"
+          },
+          "relationships" : [ {
+            "description" : "Publishes status change events",
+            "destinationId" : "9",
+            "id" : "31",
+            "sourceId" : "25",
+            "tags" : "Relationship,C3 call",
+            "technology" : "AMQP / JSON"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Java / Spring AMQP / RabbitTemplate"
+        } ],
+        "description" : "Exposes REST endpoints, applies business rules and publishes events after successful shipment status updates.",
+        "documentation" : { },
+        "id" : "6",
+        "name" : "Application Server",
+        "properties" : {
+          "structurizr.dsl.identifier" : "applicationServer"
+        },
+        "relationships" : [ {
+          "description" : "Reads and writes application data, including notifications",
+          "destinationId" : "7",
+          "id" : "18",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "gRPC / HTTP/2 / Protobuf"
+        }, {
+          "description" : "Publishes saved shipment status changes",
+          "destinationId" : "9",
+          "id" : "20",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "AMQP / JSON"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Java / Spring Boot"
+      }, {
+        "description" : "Hosts the gRPC API, consumes status change events and persists data and customer notifications using EF Core.",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "Data Server",
+        "properties" : {
+          "structurizr.dsl.identifier" : "dataServer"
+        },
+        "relationships" : [ {
+          "description" : "Reads and writes application data, including notifications",
+          "destinationId" : "8",
+          "id" : "19",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "SQL / Npgsql"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "C# / ASP.NET Core / EF Core"
+      }, {
+        "description" : "Stores application data, including shipments, timestamped status history and customer notifications.",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "database"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "PostgreSQL"
+      }, {
+        "description" : "Routes shipment status change events from the application server to the data server through an exchange and a queue.",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Message Broker",
+        "properties" : {
+          "structurizr.dsl.identifier" : "messageBroker"
+        },
+        "relationships" : [ {
+          "description" : "Delivers status change events for notification storage",
+          "destinationId" : "7",
+          "id" : "21",
+          "sourceId" : "9",
+          "tags" : "Relationship",
+          "technology" : "AMQP / JSON"
+        } ],
+        "tags" : "Element,Container,Message Broker",
+        "technology" : "RabbitMQ"
+      } ],
+      "description" : "Manages shipments and provides current status, tracking history and status change notifications.",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "Parcel Delivery Tracking",
+      "properties" : {
+        "structurizr.dsl.identifier" : "parcelTracking"
+      },
+      "relationships" : [ {
+        "description" : "Notifies about shipment status changes",
+        "destinationId" : "1",
+        "id" : "13",
+        "sourceId" : "4",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Software System"
+    } ]
+  },
+  "name" : "Parcel Delivery Tracking",
+  "properties" : {
+    "structurizr.inspection.error" : "6",
+    "structurizr.dsl" : "d29ya3NwYWNlICJQYXJjZWwgRGVsaXZlcnkgVHJhY2tpbmciICJTeXN0ZW0gY29udGV4dCwgY29udGFpbmVyIGFuZCBhcHBsaWNhdGlvbiBzZXJ2ZXIgY29tcG9uZW50IHZpZXdzLCBiYXNlZCBvbiB0aGUgcHJvamVjdCByZXF1aXJlbWVudHMgYW5kIGFwcHJvdmVkIFBvQy4iIHsKICAgICFpbXBsaWVkUmVsYXRpb25zaGlwcyBmYWxzZQoKICAgIG1vZGVsIHsKICAgICAgICBjdXN0b21lciA9IHBlcnNvbiAiQ3VzdG9tZXIiICJBIHBlcnNvbiByZWNlaXZpbmcgcGFyY2Vscy4iCiAgICAgICAgZW1wbG95ZWUgPSBwZXJzb24gIkVtcGxveWVlIiAiQSBkZWxpdmVyeSBjb21wYW55IGVtcGxveWVlIHdobyBwcm9jZXNzZXMgcGFyY2VscyBhdCBkaXN0cmlidXRpb24gY2VudGVycy4iCiAgICAgICAgYWRtaW5pc3RyYXRvciA9IHBlcnNvbiAiQWRtaW5pc3RyYXRvciIgIkEgZGVsaXZlcnkgY29tcGFueSBhZG1pbmlzdHJhdG9yIHdobyBtYW5hZ2VzIHVzZXJzIGFuZCBkaXN0cmlidXRpb24gY2VudGVycy4iCgogICAgICAgIHBhcmNlbFRyYWNraW5nID0gc29mdHdhcmVTeXN0ZW0gIlBhcmNlbCBEZWxpdmVyeSBUcmFja2luZyIgIk1hbmFnZXMgc2hpcG1lbnRzIGFuZCBwcm92aWRlcyBjdXJyZW50IHN0YXR1cywgdHJhY2tpbmcgaGlzdG9yeSBhbmQgc3RhdHVzIGNoYW5nZSBub3RpZmljYXRpb25zLiIgewogICAgICAgICAgICBmcm9udGVuZCA9IGNvbnRhaW5lciAiQmxhem9yIEZyb250ZW5kIiAiU2VydmVyLXNpZGUgd2ViIGludGVyZmFjZSBmb3IgY3VzdG9tZXJzLCBlbXBsb3llZXMgYW5kIGFkbWluaXN0cmF0b3JzLiBSZXRyaWV2ZXMgdHJhY2tpbmcgaW5mb3JtYXRpb24gYW5kIG5vdGlmaWNhdGlvbnMgdmlhIFJFU1QuIiAiQyMgLyBCbGF6b3IgSW50ZXJhY3RpdmUgU2VydmVyIgogICAgICAgICAgICBhcHBsaWNhdGlvblNlcnZlciA9IGNvbnRhaW5lciAiQXBwbGljYXRpb24gU2VydmVyIiAiRXhwb3NlcyBSRVNUIGVuZHBvaW50cywgYXBwbGllcyBidXNpbmVzcyBydWxlcyBhbmQgcHVibGlzaGVzIGV2ZW50cyBhZnRlciBzdWNjZXNzZnVsIHNoaXBtZW50IHN0YXR1cyB1cGRhdGVzLiIgIkphdmEgLyBTcHJpbmcgQm9vdCIKICAgICAgICAgICAgZGF0YVNlcnZlciA9IGNvbnRhaW5lciAiRGF0YSBTZXJ2ZXIiICJIb3N0cyB0aGUgZ1JQQyBBUEksIGNvbnN1bWVzIHN0YXR1cyBjaGFuZ2UgZXZlbnRzIGFuZCBwZXJzaXN0cyBkYXRhIGFuZCBjdXN0b21lciBub3RpZmljYXRpb25zIHVzaW5nIEVGIENvcmUuIiAiQyMgLyBBU1AuTkVUIENvcmUgLyBFRiBDb3JlIgogICAgICAgICAgICBkYXRhYmFzZSA9IGNvbnRhaW5lciAiRGF0YWJhc2UiICJTdG9yZXMgYXBwbGljYXRpb24gZGF0YSwgaW5jbHVkaW5nIHNoaXBtZW50cywgdGltZXN0YW1wZWQgc3RhdHVzIGhpc3RvcnkgYW5kIGN1c3RvbWVyIG5vdGlmaWNhdGlvbnMuIiAiUG9zdGdyZVNRTCIgewogICAgICAgICAgICAgICAgdGFncyAiRGF0YWJhc2UiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgbWVzc2FnZUJyb2tlciA9IGNvbnRhaW5lciAiTWVzc2FnZSBCcm9rZXIiICJSb3V0ZXMgc2hpcG1lbnQgc3RhdHVzIGNoYW5nZSBldmVudHMgZnJvbSB0aGUgYXBwbGljYXRpb24gc2VydmVyIHRvIHRoZSBkYXRhIHNlcnZlciB0aHJvdWdoIGFuIGV4Y2hhbmdlIGFuZCBhIHF1ZXVlLiIgIlJhYmJpdE1RIiB7CiAgICAgICAgICAgICAgICB0YWdzICJNZXNzYWdlIEJyb2tlciIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgY3VzdG9tZXIgLT4gcGFyY2VsVHJhY2tpbmcgIk1hbmFnZXMgb3duIGFjY291bnQgYW5kIHZpZXdzIHNoaXBtZW50cywgc3RhdHVzIGFuZCB0cmFja2luZyBoaXN0b3J5IgogICAgICAgIGVtcGxveWVlIC0+IHBhcmNlbFRyYWNraW5nICJSZWdpc3RlcnMgc2hpcG1lbnRzLCByZWNvcmRzIGFycml2YWxzIGFuZCBkZXBhcnR1cmVzLCBhbmQgdXBkYXRlcyBzdGF0dXNlcyIKICAgICAgICBhZG1pbmlzdHJhdG9yIC0+IHBhcmNlbFRyYWNraW5nICJNYW5hZ2VzIHVzZXIgYWNjb3VudHMgYW5kIGRpc3RyaWJ1dGlvbiBjZW50ZXJzIgogICAgICAgIHBhcmNlbFRyYWNraW5nIC0+IGN1c3RvbWVyICJOb3RpZmllcyBhYm91dCBzaGlwbWVudCBzdGF0dXMgY2hhbmdlcyIKCiAgICAgICAgY3VzdG9tZXIgLT4gZnJvbnRlbmQgIk1hbmFnZXMgb3duIGFjY291bnQsIHRyYWNrcyBzaGlwbWVudHMgYW5kIHZpZXdzIG5vdGlmaWNhdGlvbnMiICJIVFRQKFMpIC8gU2lnbmFsUiIKICAgICAgICBlbXBsb3llZSAtPiBmcm9udGVuZCAiUmVnaXN0ZXJzIHNoaXBtZW50cywgcmVjb3JkcyBtb3ZlbWVudHMgYW5kIHVwZGF0ZXMgc3RhdHVzZXMiICJIVFRQKFMpIC8gU2lnbmFsUiIKICAgICAgICBhZG1pbmlzdHJhdG9yIC0+IGZyb250ZW5kICJNYW5hZ2VzIHVzZXIgYWNjb3VudHMgYW5kIGRpc3RyaWJ1dGlvbiBjZW50ZXJzIiAiSFRUUChTKSAvIFNpZ25hbFIiCiAgICAgICAgZnJvbnRlbmQgLT4gYXBwbGljYXRpb25TZXJ2ZXIgIlN1Ym1pdHMgcmVxdWVzdHMgYW5kIHJldHJpZXZlcyB0cmFja2luZyBkYXRhIGFuZCBub3RpZmljYXRpb25zIiAiUkVTVCAvIEhUVFAgLyBKU09OIgogICAgICAgIGFwcGxpY2F0aW9uU2VydmVyIC0+IGRhdGFTZXJ2ZXIgIlJlYWRzIGFuZCB3cml0ZXMgYXBwbGljYXRpb24gZGF0YSwgaW5jbHVkaW5nIG5vdGlmaWNhdGlvbnMiICJnUlBDIC8gSFRUUC8yIC8gUHJvdG9idWYiCiAgICAgICAgZGF0YVNlcnZlciAtPiBkYXRhYmFzZSAiUmVhZHMgYW5kIHdyaXRlcyBhcHBsaWNhdGlvbiBkYXRhLCBpbmNsdWRpbmcgbm90aWZpY2F0aW9ucyIgIlNRTCAvIE5wZ3NxbCIKICAgICAgICBhcHBsaWNhdGlvblNlcnZlciAtPiBtZXNzYWdlQnJva2VyICJQdWJsaXNoZXMgc2F2ZWQgc2hpcG1lbnQgc3RhdHVzIGNoYW5nZXMiICJBTVFQIC8gSlNPTiIKICAgICAgICBtZXNzYWdlQnJva2VyIC0+IGRhdGFTZXJ2ZXIgIkRlbGl2ZXJzIHN0YXR1cyBjaGFuZ2UgZXZlbnRzIGZvciBub3RpZmljYXRpb24gc3RvcmFnZSIgIkFNUVAgLyBKU09OIgoKICAgICAgICAvLyBDMyBzY29wZTogY29tcG9uZW50IGRlc2lnbiBmb3Igc2hpcG1lbnQgb3BlcmF0aW9ucyBhbmQgc3RhdHVzIGV2ZW50IHB1YmxpY2F0aW9uLgogICAgICAgIC8vIERlY2xhcmVkIGFmdGVyIHRoZSBleGlzdGluZyBDMS9DMiBtb2RlbCB0byBwcmVzZXJ2ZSBpdHMgZWxlbWVudCBhbmQgcmVsYXRpb25zaGlwIElEcy4KICAgICAgICAhZWxlbWVudCBhcHBsaWNhdGlvblNlcnZlciB7CiAgICAgICAgICAgIHNoaXBtZW50QXBpID0gY29tcG9uZW50ICJTaGlwbWVudCBSRVNUIEFQSSIgIkFjY2VwdHMgY3JlYXRlLCB0cmFjayBhbmQgc3RhdHVzLXVwZGF0ZSByZXF1ZXN0czsgdmFsaWRhdGVzIGlucHV0IGFuZCByZXR1cm5zIEhUVFAgcmVzcG9uc2VzIGFuZCBlcnJvcnMuIiAiSmF2YSAvIFNwcmluZyBNVkMiCiAgICAgICAgICAgIHNoaXBtZW50U2VydmljZSA9IGNvbXBvbmVudCAiU2hpcG1lbnQgU2VydmljZSIgIkNvb3JkaW5hdGVzIHNoaXBtZW50IG9wZXJhdGlvbnMgYW5kIGVuZm9yY2VzIGFsbG93ZWQgc3RhdHVzIHRyYW5zaXRpb25zLiIgIkphdmEgLyBTcHJpbmcgU2VydmljZSIKICAgICAgICAgICAgc2hpcG1lbnRHcnBjQ2xpZW50ID0gY29tcG9uZW50ICJTaGlwbWVudCBnUlBDIENsaWVudCIgIkNhbGxzIHRoZSBkYXRhIHNlcnZlciB0aHJvdWdoIHRoZSBnZW5lcmF0ZWQgc2hpcG1lbnQgc2VydmljZSBzdHViLiIgIkphdmEgLyBnUlBDIC8gUHJvdG9idWYiCiAgICAgICAgICAgIHN0YXR1c1B1Ymxpc2hlciA9IGNvbXBvbmVudCAiU3RhdHVzIEV2ZW50IFB1Ymxpc2hlciIgIlB1Ymxpc2hlcyBzdGF0dXMgY2hhbmdlIGV2ZW50cyBhZnRlciBhIHN1Y2Nlc3NmdWwgc3RhdHVzIHNhdmUuIiAiSmF2YSAvIFNwcmluZyBBTVFQIC8gUmFiYml0VGVtcGxhdGUiCiAgICAgICAgfQoKICAgICAgICBmcm9udGVuZCAtPiBzaGlwbWVudEFwaSAiQ3JlYXRlcywgdHJhY2tzIGFuZCB1cGRhdGVzIHNoaXBtZW50cyIgIlJFU1QgLyBIVFRQIC8gSlNPTiIgewogICAgICAgICAgICB0YWdzICJDMyBjYWxsIgogICAgICAgIH0KICAgICAgICBzaGlwbWVudEFwaSAtPiBzaGlwbWVudFNlcnZpY2UgIkNhbGxzIHNoaXBtZW50IG9wZXJhdGlvbnMiICJKYXZhIG1ldGhvZCBjYWxscyIgewogICAgICAgICAgICB0YWdzICJDMyBjYWxsIgogICAgICAgIH0KICAgICAgICBzaGlwbWVudFNlcnZpY2UgLT4gc2hpcG1lbnRHcnBjQ2xpZW50ICJDcmVhdGVzLCByZWFkcyBhbmQgdXBkYXRlcyBzaGlwbWVudHMiICJKYXZhIG1ldGhvZCBjYWxscyIgewogICAgICAgICAgICB0YWdzICJDMyBjYWxsIgogICAgICAgIH0KICAgICAgICBzaGlwbWVudEdycGNDbGllbnQgLT4gZGF0YVNlcnZlciAiQ2FsbHMgc2hpcG1lbnQgb3BlcmF0aW9ucyIgImdSUEMgLyBIVFRQLzIgLyBQcm90b2J1ZiIgewogICAgICAgICAgICB0YWdzICJDMyBjYWxsIgogICAgICAgIH0KICAgICAgICBzaGlwbWVudFNlcnZpY2UgLT4gc3RhdHVzUHVibGlzaGVyICJBZnRlciBzdWNjZXNzZnVsIHN0YXR1cyBzYXZlIiAiSmF2YSBtZXRob2QgY2FsbCIgewogICAgICAgICAgICB0YWdzICJDMyBjYWxsIgogICAgICAgIH0KICAgICAgICBzdGF0dXNQdWJsaXNoZXIgLT4gbWVzc2FnZUJyb2tlciAiUHVibGlzaGVzIHN0YXR1cyBjaGFuZ2UgZXZlbnRzIiAiQU1RUCAvIEpTT04iIHsKICAgICAgICAgICAgdGFncyAiQzMgY2FsbCIKICAgICAgICB9CiAgICB9CgogICAgY29uZmlndXJhdGlvbiB7CiAgICAgICAgc2NvcGUgU29mdHdhcmVTeXN0ZW0KICAgIH0KCiAgICB2aWV3cyB7CiAgICAgICAgcHJvcGVydGllcyB7CiAgICAgICAgICAgICJzdHJ1Y3R1cml6ci5tZXRhZGF0YSIgImZhbHNlIgogICAgICAgICAgICAic3RydWN0dXJpenIuZGVzY3JpcHRpb24iICJmYWxzZSIKICAgICAgICB9CgogICAgICAgIHN5c3RlbUNvbnRleHQgcGFyY2VsVHJhY2tpbmcgIlN5c3RlbUNvbnRleHQiIHsKICAgICAgICAgICAgdGl0bGUgIlBhcmNlbCBEZWxpdmVyeSBUcmFja2luZyAtIEMxOiBTeXN0ZW0gQ29udGV4dCBEaWFncmFtIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCBscgogICAgICAgIH0KCiAgICAgICAgY29udGFpbmVyIHBhcmNlbFRyYWNraW5nICJDb250YWluZXJzIiB7CiAgICAgICAgICAgIHRpdGxlICJQYXJjZWwgRGVsaXZlcnkgVHJhY2tpbmcgLSBDMjogQ29udGFpbmVyIERpYWdyYW0iCiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgIH0KCiAgICAgICAgY29tcG9uZW50IGFwcGxpY2F0aW9uU2VydmVyICJBcHBsaWNhdGlvblNlcnZlckNvbXBvbmVudHMiIHsKICAgICAgICAgICAgdGl0bGUgIlBhcmNlbCBEZWxpdmVyeSBUcmFja2luZyAtIEMzOiBBcHBsaWNhdGlvbiBTZXJ2ZXIgLSBTaGlwbWVudCBGbG93IgogICAgICAgICAgICBkZXNjcmlwdGlvbiAiQ29tcG9uZW50IGRlc2lnbiBmb3Igc2hpcG1lbnQgb3BlcmF0aW9ucyBhbmQgUmFiYml0TVEgc3RhdHVzIGNoYW5nZSBldmVudCBwdWJsaWNhdGlvbi4iCiAgICAgICAgICAgIGluY2x1ZGUgc2hpcG1lbnRBcGkgc2hpcG1lbnRTZXJ2aWNlIHNoaXBtZW50R3JwY0NsaWVudCBzdGF0dXNQdWJsaXNoZXIgZnJvbnRlbmQgZGF0YVNlcnZlciBtZXNzYWdlQnJva2VyCiAgICAgICAgICAgIC8vIFRoZSBicm9rZXItdG8tZGF0YS1zZXJ2ZXIgcGF0aCBpcyBkZXNjcmliZWQgaW4gQzIsIG91dHNpZGUgdGhpcyBDMyBzY29wZS4KICAgICAgICAgICAgZXhjbHVkZSAicmVsYXRpb25zaGlwLnNvdXJjZT09bWVzc2FnZUJyb2tlciIKICAgICAgICAgICAgYXV0b0xheW91dCBscgogICAgICAgIH0KCiAgICAgICAgc3R5bGVzIHsKICAgICAgICAgICAgZWxlbWVudCAiUGVyc29uIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBQZXJzb24KICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzA4NDI3YgogICAgICAgICAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlNvZnR3YXJlIFN5c3RlbSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTE2OGJkCiAgICAgICAgICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiQ29udGFpbmVyIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM0MzhkZDUKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDb21wb25lbnQiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzg1YmJmMAogICAgICAgICAgICAgICAgY29sb3IgIzEwMmE0MwogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkRhdGFiYXNlIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBDeWxpbmRlcgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIk1lc3NhZ2UgQnJva2VyIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBQaXBlCiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJSZWxhdGlvbnNoaXAiIHsKICAgICAgICAgICAgICAgIGNvbG9yICM1NTU1NTUKICAgICAgICAgICAgfQogICAgICAgICAgICByZWxhdGlvbnNoaXAgIkMzIGNhbGwiIHsKICAgICAgICAgICAgICAgIGRhc2hlZCBmYWxzZQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQp9Cg==",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "componentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "6",
+      "description" : "Component design for shipment operations and RabbitMQ status change event publication.",
+      "elements" : [ {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "22",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "23",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "24",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "25",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "ApplicationServerComponents",
+      "name" : "Component View: Parcel Delivery Tracking - Application Server",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "28"
+      }, {
+        "id" : "29"
+      }, {
+        "id" : "30"
+      }, {
+        "id" : "31"
+      } ],
+      "title" : "Parcel Delivery Tracking - C3: Application Server - Shipment Flow"
+    } ],
+    "configuration" : {
+      "properties" : {
+        "structurizr.description" : "false",
+        "structurizr.metadata" : "false"
+      },
+      "styles" : {
+        "elements" : [ {
+          "background" : "#85bbf0",
+          "color" : "#102a43",
+          "tag" : "Component"
+        }, {
+          "background" : "#438dd5",
+          "color" : "#ffffff",
+          "tag" : "Container"
+        }, {
+          "shape" : "Cylinder",
+          "tag" : "Database"
+        }, {
+          "shape" : "Pipe",
+          "tag" : "Message Broker"
+        }, {
+          "background" : "#08427b",
+          "color" : "#ffffff",
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "background" : "#1168bd",
+          "color" : "#ffffff",
+          "tag" : "Software System"
+        } ],
+        "relationships" : [ {
+          "dashed" : false,
+          "tag" : "C3 call"
+        }, {
+          "color" : "#555555",
+          "tag" : "Relationship"
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "dimensions" : {
+        "height" : 2050,
+        "width" : 3350
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 100,
+        "y" : 100
+      }, {
+        "id" : "2",
+        "x" : 100,
+        "y" : 750
+      }, {
+        "id" : "3",
+        "x" : 100,
+        "y" : 1400
+      }, {
+        "id" : "5",
+        "x" : 1000,
+        "y" : 800
+      }, {
+        "id" : "6",
+        "x" : 1800,
+        "y" : 800
+      }, {
+        "id" : "7",
+        "x" : 2600,
+        "y" : 800
+      }, {
+        "id" : "8",
+        "x" : 2600,
+        "y" : 1450
+      }, {
+        "id" : "9",
+        "x" : 1800,
+        "y" : 1450
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Containers",
+      "name" : "Container View: Parcel Delivery Tracking",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "14"
+      }, {
+        "id" : "15"
+      }, {
+        "id" : "16"
+      }, {
+        "id" : "17"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "20"
+      }, {
+        "id" : "21"
+      } ],
+      "softwareSystemId" : "4",
+      "title" : "Parcel Delivery Tracking - C2: Container Diagram"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "SystemContext",
+      "name" : "System Context View: Parcel Delivery Tracking",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "10"
+      }, {
+        "id" : "11"
+      }, {
+        "id" : "12"
+      }, {
+        "id" : "13"
+      } ],
+      "softwareSystemId" : "4",
+      "title" : "Parcel Delivery Tracking - C1: System Context Diagram"
+    } ]
+  }
+}
