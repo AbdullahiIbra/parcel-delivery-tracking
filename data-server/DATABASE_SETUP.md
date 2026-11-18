@@ -72,4 +72,6 @@ I used a separate test database so I did not change any existing project data.
 
 I kept the original migration and added a new one for users.
 
-I did not add any default users or passwords.
+I added two demo users using HasData: one Administrator and one Employee.
+
+Both users are deactivated and have no valid passwords. They can be used to check roles in the database, but login cannot be tested until authentication is implemented.

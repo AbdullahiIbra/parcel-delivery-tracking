@@ -1,10 +1,17 @@
-﻿namespace ParcelDeliveryTracking.DataServer.Models;
+﻿using System.ComponentModel.DataAnnotations;
 
-public class User {
+namespace ParcelDeliveryTracking.DataServer.Models;
+
+public class User
+{
     public int Id { get; set; }
 
+    [MaxLength(255)]
     public string Email { get; set; } = "";
+
+    [MaxLength(100)]
     public string Name { get; set; } = "";
+
     public string PasswordHash { get; set; } = "";
 
     public string? PhoneNumber { get; set; }
@@ -13,8 +20,8 @@ public class User {
     public string? ContactCity { get; set; }
     public string? ContactCountry { get; set; }
 
-    public string Role { get; set; } = "";
-    public string AccountStatus { get; set; } = "";
+    public string Role { get; set; } = "Customer";
+    public string AccountStatus { get; set; } = "Active";
 
     public int Version { get; set; } = 1;
 }

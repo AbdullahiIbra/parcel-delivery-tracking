@@ -105,11 +105,13 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -131,6 +133,28 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = -1,
+                            AccountStatus = "Deactivated",
+                            Email = "admin.demo@example.invalid",
+                            Name = "Demo Administrator",
+                            PasswordHash = "LOGIN_NOT_CONFIGURED",
+                            Role = "Administrator",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = -2,
+                            AccountStatus = "Deactivated",
+                            Email = "employee.demo@example.invalid",
+                            Name = "Demo Employee",
+                            PasswordHash = "LOGIN_NOT_CONFIGURED",
+                            Role = "Employee",
+                            Version = 1
+                        });
                 });
 
             modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.StatusHistory", b =>
