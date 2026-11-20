@@ -1,0 +1,5 @@
+# Copy to application-local.properties (gitignored) for local overrides
+# and start with: --spring.profiles.active=local
+server.port=8080
+grpc.server.host=localhost
+grpc.server.port=5187

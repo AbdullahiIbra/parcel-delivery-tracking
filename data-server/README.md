@@ -16,7 +16,7 @@ The data server checks status values. Spring Boot checks allowed status transiti
 
 ## Run
 
-Start PostgreSQL and set your connection details in `appsettings.json` under `ConnectionStrings:DefaultConnection`.
+Start PostgreSQL and configure `ConnectionStrings:DefaultConnection` using a local gitignored `appsettings.Development.json` (copied from `appsettings.Development.json.example`) or the `ConnectionStrings__DefaultConnection` environment variable (see `DATABASE_SETUP.md`). Do not commit credentials to `appsettings.json`.
 
 Open `ParcelDeliveryTracking.sln` in Rider and run the data server with the `http` profile, or run this command from the project root:
 
