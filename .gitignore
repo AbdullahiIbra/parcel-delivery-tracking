@@ -7,3 +7,7 @@
 _ReSharper.Caches/
 .env
 .env.*
+!.env.example
+**/appsettings.Development.json
+**/appsettings.Local.json
+application-server/src/main/resources/application-local.properties
