@@ -5,7 +5,6 @@ option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
 
 package account;
 
-// Proposed service, not implemented yet
 // Java forwards input unchanged; C# validates it and checks credentials
 // Java uses a 5 second deadline per call with no automatic retries
 // INVALID_ARGUMENT -> REST 400; all other errors except those below -> REST 502
