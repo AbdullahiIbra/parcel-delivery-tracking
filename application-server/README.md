@@ -48,3 +48,49 @@ Blazor maps `id`, `fullName`, `email` and `role` to `ClaimTypes.NameIdentifier`,
 Logout clears the principal and any cached account data, then notifies Blazor. It has no REST/gRPC endpoint and does not revoke server access.
 
 Blazor restrictions do not protect direct REST/gRPC calls; server-side authentication, role and shipment ownership checks are not implemented yet.
+
+## S02-T08 integration checks
+
+### Run
+
+1. Set a separate test database in `data-server/appsettings.Development.json` using the example file. Tests keep their data
+2. From the repository root, start C# and wait for `Now listening`:
+
+```sh
+dotnet run --project data-server/ParcelDeliveryTracking.DataServer.csproj --launch-profile http --urls http://127.0.0.1:5188
+```
+
+3. Open another terminal in `application-server` and run:
+
+macOS / Linux:
+
+```sh
+RUN_SHIPMENT_TESTS=true sh mvnw test
+```
+
+Windows PowerShell:
+
+```powershell
+$env:RUN_SHIPMENT_TESTS = "true"
+.\mvnw.cmd test
+```
+
+Java starts automatically. Without the flag, seven integration tests are skipped.
+
+### Results
+
+All 9 tests passed, including the existing context test.
+
+| Check | Actual result | Status |
+| --- | --- | --- |
+| Create and find | 201, then matching shipment with 200 | Pass |
+| Tracking numbers | Different numbers for two shipments | Pass |
+| Status updates | All four statuses saved in order | Pass |
+| Invalid input | 400 | Pass |
+| Unknown shipment | 404 | Pass |
+| Invalid transition | 409; saved status unchanged | Pass |
+| Blank status | 400; saved status unchanged | Pass |
+| Timeout | 502 with DEADLINE_EXCEEDED after about 5 seconds | Pass |
+| Unavailable service | 502 with UNAVAILABLE | Pass |
+
+Shipment checks use real C# and PostgreSQL. Failure checks use a test gRPC server. An extra SQL check confirmed the saved history. No fixes were needed.
