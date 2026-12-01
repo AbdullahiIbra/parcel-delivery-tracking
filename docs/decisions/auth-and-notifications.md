@@ -36,9 +36,9 @@ what the system guarantees when something fails.
 - Plain SHA-256: rejected, too fast and easy to brute-force.
 - bcrypt in Java (Spring `BCryptPasswordEncoder`): rejected, conflicts with `account.proto`.
 - Argon2id in C# with an extra library: stronger against GPU attacks, but adds a dependency and would replace code that already works.
-- ASP.NET's built-in `PasswordHasher<User>` (PBKDF2 with a random salt per password).
+- ASP.NET's built-in `PasswordHasher<string>` (PBKDF2 with a random salt per password).
 
-**Decision.** Use the built-in `PasswordHasher<User>` in the C# data server, as
+**Decision.** Use the built-in `PasswordHasher<string>` in the C# data server, as
 implemented in S03-T04 (PR #29). It hashes passwords with PBKDF2 at registration
 and verifies them at login.
 
@@ -136,7 +136,7 @@ shipment (FR-33): status changes, and arrivals at and departures from
 distribution centers. An arrival or departure can happen while the status stays
 `In Transit`, so status changes alone are not enough.
 
-**Decision.** Java publishes exactly one event per saved tracking event (history
+**Decision.** Each saved tracking event for a linked customer represents one notification. (history
 entry), so one update never produces two notifications. There are three event
 types, sharing the same envelope:
 
