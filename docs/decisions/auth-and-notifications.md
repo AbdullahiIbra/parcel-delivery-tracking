@@ -16,7 +16,7 @@ what the system guarantees when something fails.
 
 | Concern | Blazor frontend | Java application server | C# data server | RabbitMQ |
 |---|---|---|---|---|
-| Password hashing | Sends password over HTTPS | Forwards via `UserDataClient.verifyCredentials` | Built-in `PasswordHasher<User>` (PBKDF2) in `AccountGrpcService`, stores hash only | – |
+| Password hashing | Sends password over HTTPS | Forwards via `UserDataClient.verifyCredentials` | Built-in `PasswordHasher<string>` (PBKDF2) in `AccountGrpcService`, stores hash only | – |
 | Sessions | `SessionAuthStateProvider` stores token and account details, `ApiClient` attaches token | `SessionAuthFilter` + `AuthService.validateSession` on protected endpoints | `SessionGrpcService` stores `UserSession`, extends expiry on activity | – |
 | Role checks | Hides pages/buttons (UX only) | `SessionAuthFilter.requireRole`, ownership checks in services | Trusts Java, no role checks | – |
 | Revocation | Clears token on logout | `AuthService.logout`, `UserService` on deactivate | Deletes `UserSession` rows | – |
