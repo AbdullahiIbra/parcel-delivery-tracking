@@ -1,9 +1,13 @@
 using Grpc.Core;
 using Grpc.Net.Client;
+using Microsoft.EntityFrameworkCore;
+using ParcelDeliveryTracking.DataServer.Data;
 using ParcelDeliveryTracking.DataServer.Protos;
 
 using var channel = GrpcChannel.ForAddress("http://localhost:5187");
 var client = new AccountService.AccountServiceClient(channel);
+string connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+    ?? throw new Exception("Set ConnectionStrings__DefaultConnection to the server's test database");
 string email = $"{Guid.NewGuid():N}@example.invalid";
 string password = $" {Guid.NewGuid():N} ";
 
@@ -55,6 +59,16 @@ if (saved != 1)
 
 await ExpectError(Login(email, password.Trim()), StatusCode.Unauthenticated, "Invalid email or password");
 Console.WriteLine("Passed: customer registration, duplicate email and login");
+
+var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
+await using (var database = new AppDbContext(options))
+{
+    var customer = await database.Users.SingleAsync(user => user.Email == email);
+    customer.AccountStatus = "Deactivated";
+    await database.SaveChangesAsync();
+}
+await ExpectError(Login(email, password), StatusCode.Unauthenticated, "Invalid email or password");
+Console.WriteLine("Passed: deactivated customer cannot log in");
 
 foreach (var (role, address) in new[] { ("Employee", "employee.demo@example.invalid"),
                                        ("Administrator", "admin.demo@example.invalid") })

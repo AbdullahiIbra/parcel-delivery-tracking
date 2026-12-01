@@ -14,7 +14,7 @@
         <Protobuf Include="../contracts/account.proto"
                   ProtoRoot="../contracts"
                   Link="Protos/account.proto"
-                  GrpcServices="Server" />
+                  GrpcServices="Both" />
     </ItemGroup>
 
     <ItemGroup>

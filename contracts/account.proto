@@ -22,7 +22,7 @@ service AccountService {
 }
 
 message RegisterCustomerRequest {
-  // Nonblank name; C# trims surrounding whitespace
+  // Nonblank name, up to 100 characters after trimming surrounding whitespace
   string full_name = 1;
   // Same email rules as LoginRequest
   string email = 2;
@@ -31,7 +31,8 @@ message RegisterCustomerRequest {
 }
 
 message LoginRequest {
-  // C# trims whitespace, then checks ^[^\s@]+@[^\s@]+\.[^\s@]+$
+  // Up to 255 characters after trimming surrounding whitespace
+  // C# checks ^[^\s@]+@[^\s@]+\.[^\s@]+$
   // Uses ToLowerInvariant() for duplicate checks and login lookup
   string email = 1;
   // Nonblank password; keep case and whitespace unchanged, never return, log or cache it

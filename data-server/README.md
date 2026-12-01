@@ -39,7 +39,7 @@ You can also use the variables above to set demo passwords. On first activation,
 
 ## Test registration and login
 
-Start the server with a test database and both demo accounts enabled. In a second terminal, set the two password variables from the table to the original demo passwords. Run this command from the repository root.
+Start the server with a test database and both demo accounts enabled. In a second terminal, set the two password variables from the table to the original demo passwords. Set `ConnectionStrings__DefaultConnection` to the same test database so the checks can deactivate the customer they create. Run this command from the repository root.
 
 ```sh
 dotnet run --project tests/AccountChecks

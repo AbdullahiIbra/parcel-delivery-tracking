@@ -6,9 +6,8 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
     <ItemGroup>
-        <Protobuf Include="../../contracts/account.proto" ProtoRoot="../../contracts" GrpcServices="Client" />
+        <ProjectReference Include="../../data-server/ParcelDeliveryTracking.DataServer.csproj" />
         <PackageReference Include="Grpc.Net.Client" Version="2.64.0" />
-        <PackageReference Include="Google.Protobuf" Version="3.27.0" />
-        <PackageReference Include="Grpc.Tools" Version="2.64.0" PrivateAssets="All" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
     </ItemGroup>
 </Project>
