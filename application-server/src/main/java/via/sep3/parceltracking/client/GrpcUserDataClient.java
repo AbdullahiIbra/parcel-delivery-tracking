@@ -1,23 +1,23 @@
-package via.sep3.parceltracking.service;
+package via.sep3.parceltracking.client;
 
 import account.AccountServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import via.sep3.parceltracking.dto.AccountResponse;
-import via.sep3.parceltracking.dto.RegisterCustomerRequest;
+import org.springframework.stereotype.Component;
+import via.sep3.parceltracking.dto.NewUser;
+import via.sep3.parceltracking.dto.UserRecord;
 
 import java.util.concurrent.TimeUnit;
 
-@Service
-public class AccountServiceImpl implements AccountService {
+@Component
+public class GrpcUserDataClient {
 
   private final ManagedChannel channel;
   private final AccountServiceGrpc.AccountServiceBlockingStub stub;
 
-  public AccountServiceImpl(
+  public GrpcUserDataClient(
       @Value("${grpc.server.host:localhost}") String host,
       @Value("${grpc.server.port:5187}") int port) {
 
@@ -28,25 +28,24 @@ public class AccountServiceImpl implements AccountService {
     stub = AccountServiceGrpc.newBlockingStub(channel);
   }
 
-  @Override
-  public AccountResponse register(RegisterCustomerRequest request) {
+  public UserRecord create(NewUser user) {
 
-    account.RegisterCustomerRequest grpcRequest =
+    account.RegisterCustomerRequest request =
         account.RegisterCustomerRequest.newBuilder()
-            .setFullName(request.fullName())
-            .setEmail(request.email())
-            .setPassword(request.password())
+            .setFullName(user.fullName())
+            .setEmail(user.email())
+            .setPassword(user.password())
             .build();
 
-    account.AccountResponse result = stub
+    account.AccountResponse response = stub
         .withDeadlineAfter(5, TimeUnit.SECONDS)
-        .registerCustomer(grpcRequest);
+        .registerCustomer(request);
 
-    return new AccountResponse(
-        result.getId(),
-        result.getFullName(),
-        result.getEmail(),
-        result.getRole());
+    return new UserRecord(
+        response.getId(),
+        response.getFullName(),
+        response.getEmail(),
+        response.getRole());
   }
 
   @PreDestroy

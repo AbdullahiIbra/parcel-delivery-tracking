@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import via.sep3.parceltracking.controller.AccountController;
 import via.sep3.parceltracking.dto.AccountResponse;
 import via.sep3.parceltracking.dto.RegisterCustomerRequest;
-import via.sep3.parceltracking.service.AccountService;
+import via.sep3.parceltracking.service.AuthService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
@@ -14,7 +14,7 @@ class AccountControllerTest {
 
   @Test
   void registerReturnsCreated() {
-    AccountService service = mock(AccountService.class);
+    AuthService service = mock(AuthService.class);
     RegisterCustomerRequest request = new RegisterCustomerRequest(
         "Alex Jensen",
         "alex@example.com",

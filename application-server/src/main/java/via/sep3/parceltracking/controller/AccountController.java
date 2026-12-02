@@ -6,16 +6,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import via.sep3.parceltracking.dto.AccountResponse;
 import via.sep3.parceltracking.dto.RegisterCustomerRequest;
-import via.sep3.parceltracking.service.AccountService;
+import via.sep3.parceltracking.service.AuthService;
 
 @RestController
 @RequestMapping("/api/accounts")
 public class AccountController {
 
-  private final AccountService service;
+  private final AuthService service;
 
-  public AccountController(AccountService service) {
-    this.service = service;}
+  public AccountController(AuthService service) {
+    this.service = service;
+  }
 
   @PostMapping
   public ResponseEntity<AccountResponse> register(
