@@ -4,13 +4,15 @@
 
 gRPC address: `http://localhost:5187`. The Spring Boot application server calls this address.
 
-Shared contract: [`contracts/shipment.proto`](../contracts/shipment.proto). Rider shows the same file under `Protos`.
+Shared contracts: [`contracts/shipment.proto`](../contracts/shipment.proto) and [`contracts/account.proto`](../contracts/account.proto). Rider shows both files under `Protos`.
 
 | Method | Action |
 | --- | --- |
 | `CreateShipment` | Create a shipment with a tracking number and status `Registered` |
 | `GetShipment` | Find a shipment by tracking number |
 | `UpdateShipmentStatus` | Save the new status and add a history entry |
+| `RegisterCustomer` | Create a customer account |
+| `Login` | Check the email and password and return public account details |
 
 The data server checks status values. Spring Boot checks allowed status transitions.
 
