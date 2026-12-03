@@ -27,10 +27,29 @@ service ShipmentService {
   rpc UpdateShipmentStatus (UpdateShipmentStatusRequest) returns (ShipmentResponse);
 }
 
-// Both fields are required and nonblank
+// Sender and recipient names are required and nonblank.
 message CreateShipmentRequest {
   string sender = 1;
   string recipient = 2;
+  // Returns INVALID_ARGUMENT if the supplied customer_id does not belong to an active customer.
+  optional int32 customer_id = 3;
+  ContactDetails sender_contact = 4;
+  ContactDetails recipient_contact = 5;
+  string parcel_description = 6;
+  // Measurements have up to two decimal places. Dimensions are in centimeters.
+  optional double weight = 7;
+  optional double length_cm = 8;
+  optional double width_cm = 9;
+  optional double height_cm = 10;
+}
+
+message ContactDetails {
+  string street_address = 1;
+  string postal_code = 2;
+  string city = 3;
+  string country = 4;
+  string email = 5;
+  string phone_number = 6;
 }
 
 message GetShipmentRequest {
