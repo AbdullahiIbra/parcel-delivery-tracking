@@ -26,8 +26,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(StatusRuntimeException.class)
     public ProblemDetail handleGrpcError(StatusRuntimeException exception) {
-        return ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_GATEWAY,
-                "Data server unavailable: " + exception.getStatus().getCode());
+
+        return switch (exception.getStatus().getCode()) {
+            case INVALID_ARGUMENT ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid request data");
+            case ALREADY_EXISTS ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.CONFLICT,
+                    "Email is already registered");
+            default ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_GATEWAY,
+                    "Data server unavailable: " + exception.getStatus().getCode());
+        };
     }
 }
