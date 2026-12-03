@@ -1,47 +1,78 @@
+@using Microsoft.AspNetCore.Components.Authorization
+
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">Parcel Delivery Tracking System</a>
+        <a class="navbar-brand" href="">
+            Parcel Delivery Tracking System
+        </a>
     </div>
 </div>
 
 <input type="checkbox"
        title="Navigation menu"
-       class="navbar-toggler"/>
+       class="navbar-toggler" />
 
 <div class="nav-scrollable"
      onclick="document.querySelector('.navbar-toggler').click()">
 
     <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="track-shipment">
-                <span class="bi bi-list-nested-nav-menu"
-                      aria-hidden="true"></span>
-                Track shipment
-            </NavLink>
-        </div>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="update-status">
-                <span class="bi bi-plus-square-fill-nav-menu"
-                      aria-hidden="true"></span>
-                Update status
-            </NavLink>
-        </div>
+        @* React to login/logout changes from the state provider. *@
+        <AuthorizeView>
+            <Authorized Context="auth">
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="create-shipment">
-                <span class="bi bi-plus-square-fill-nav-menu"
-                      aria-hidden="true"></span>
-                Register shipment
-            </NavLink>
-        </div>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="track-shipment">
+                        <span class="bi bi-list-nested-nav-menu"
+                              aria-hidden="true"></span>
+                        Track shipment
+                    </NavLink>
+                </div>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="register">
-                <span class="bi bi-plus-square-fill-nav-menu"
-                      aria-hidden="true"></span>
-                Create account
-            </NavLink>
-        </div>
+                @* Only employees see shipment-processing links. *@
+                @if (auth.User.IsInRole("Employee"))
+                {
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="create-shipment">
+                            <span class="bi bi-plus-square-fill-nav-menu"
+                                  aria-hidden="true"></span>
+                            Register shipment
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="update-status">
+                            <span class="bi bi-plus-square-fill-nav-menu"
+                                  aria-hidden="true"></span>
+                            Update status
+                        </NavLink>
+                    </div>
+                }
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="logout">
+                        Log out
+                    </NavLink>
+                </div>
+
+            </Authorized>
+
+            <NotAuthorized>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="login">
+                        Log in
+                    </NavLink>
+                </div>
+
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="register">
+                        Create account
+                    </NavLink>
+                </div>
+
+            </NotAuthorized>
+        </AuthorizeView>
+
     </nav>
 </div>
