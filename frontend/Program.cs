@@ -12,6 +12,8 @@ builder.Services.AddScoped(sp => new HttpClient
 });
 
 builder.Services.AddScoped<IShipmentService, HttpShipmentService>();
+builder.Services.AddScoped<ApiClient>(); //shared REST sender
+builder.Services.AddScoped<IAuthService, HttpAuthService>(); //registration (later login/logout)
 
 var app = builder.Build();
 

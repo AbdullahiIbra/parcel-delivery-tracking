@@ -1,0 +1,145 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms   @* EditForm, InputText, ValidationMessage, DataAnnotationsValidator *@
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IAuthService AuthService
+
+<PageTitle>Create account</PageTitle>
+
+<h1>Create account</h1>
+
+@* EditForm runs the validation attributes below and calls RegisterAsync only when all fields are valid *@
+<EditForm Model="form" OnValidSubmit="RegisterAsync">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label for="fullName" class="form-label">Full name</label>
+        <InputText id="fullName" class="form-control" @bind-Value="form.FullName" />
+        <ValidationMessage For="() => form.FullName" />
+    </div>
+
+    <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <InputText id="email" type="email" class="form-control" @bind-Value="form.Email" />
+        <ValidationMessage For="() => form.Email" />
+        @if (emailTakenMessage != "")
+        {
+            @* Shown when the server answers 409 *@
+            <div class="text-danger">@emailTakenMessage</div>
+        }
+    </div>
+
+    <div class="mb-3">
+        <label for="password" class="form-label">Password</label>
+        <InputText id="password" type="password" class="form-control" @bind-Value="form.Password" />
+        <ValidationMessage For="() => form.Password" />
+    </div>
+
+    <div class="mb-3">
+        <label for="confirmPassword" class="form-label">Confirm password</label>
+        <InputText id="confirmPassword" type="password" class="form-control" @bind-Value="form.ConfirmPassword" />
+        <ValidationMessage For="() => form.ConfirmPassword" />
+    </div>
+
+    @* Disabled while waiting, so a double click cannot send two registrations *@
+    <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+        @(isSubmitting ? "Creating account..." : "Create account")
+    </button>
+</EditForm>
+
+@if (successMessage != "")
+{
+    <div class="alert alert-success mt-3">@successMessage</div>
+}
+
+@if (errorMessage != "")
+{
+    <div class="alert alert-danger mt-3">@errorMessage</div>
+}
+
+@code {
+    private RegisterForm form = new();
+    private bool isSubmitting;
+    private string successMessage = "";
+    private string errorMessage = "";
+    private string emailTakenMessage = "";
+
+    private async Task RegisterAsync()
+    {
+        successMessage = "";
+        errorMessage = "";
+        emailTakenMessage = "";
+        isSubmitting = true;
+
+        try
+        {
+            // Copy only the three contract fields; ConfirmPassword stays in the form
+            var request = new RegisterCustomerDto
+            {
+                FullName = form.FullName,
+                Email = form.Email,
+                Password = form.Password
+            };
+
+            ApiResult<AccountDto> result = await AuthService.RegisterAsync(request);
+
+            if (result.IsSuccess)
+            {
+                successMessage = $"Account created for {result.Value!.Email}. You can now log in.";
+                form = new RegisterForm();   // clears the fields
+                return;
+            }
+
+            // Messages by status code only: the 400 detail from Java is generic,
+            // so it cannot tell us which field was wrong
+            switch (result.StatusCode)
+            {
+                case 409:
+                    emailTakenMessage = "This email is already registered.";
+                    break;
+                case 400:
+                    errorMessage = "Please check your details and try again.";
+                    break;
+                case 502:
+                    // The data server may have saved the account before failing (account-contracts.yaml)
+                    errorMessage = "Something went wrong. Try logging in before registering again; your account may already exist.";
+                    break;
+                case 0:
+                    // Java was not reachable, so nothing was saved
+                    errorMessage = "Cannot reach the server. Please try again later.";
+                    break;
+                default:
+                    errorMessage = "Something went wrong. Please try again later.";
+                    break;
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+    
+    // Form-only model: same rules as the C# data server, so most mistakes are caught before sending
+    public class RegisterForm
+    {
+        // [Required] also rejects whitespace-only input, like C#'s "nonblank" rule
+        [Required(ErrorMessage = "Please enter your full name.")]
+        [StringLength(100, ErrorMessage = "Full name can be at most 100 characters.")]
+        public string FullName { get; set; } = "";
+
+        // Same regex as AccountGrpcService; \s* allows surrounding spaces because C# trims them
+        [Required(ErrorMessage = "Please enter your email.")]
+        [StringLength(255, ErrorMessage = "Email can be at most 255 characters.")]
+        [RegularExpression(@"^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$",
+            ErrorMessage = "Please enter a valid email address.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Please enter a password.")]
+        public string Password { get; set; } = "";
+
+        [Required(ErrorMessage = "Please confirm your password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}
