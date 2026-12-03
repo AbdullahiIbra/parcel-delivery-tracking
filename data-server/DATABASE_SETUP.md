@@ -74,4 +74,4 @@ I kept the original migration and added a new one for users.
 
 I added two demo users using HasData: one Administrator and one Employee.
 
-Both users are deactivated and have no valid passwords. They can be used to check roles in the database, but login cannot be tested until authentication is implemented.
+Both accounts start disabled. To enable them, see [Demo accounts](README.md#demo-accounts).
