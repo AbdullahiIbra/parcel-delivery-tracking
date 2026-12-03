@@ -13,6 +13,22 @@ public class AppDbContext : DbContext {
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<Shipment>()
+            .HasOne<User>()
+            .WithMany()
+            .HasForeignKey(s => s.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Shipment>()
+            .HasIndex(s => s.TrackingNumber)
+            .IsUnique();
+
+        modelBuilder.Entity<Shipment>()
+            .HasMany(s => s.History)
+            .WithOne()
+            .HasForeignKey(h => h.ShipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();

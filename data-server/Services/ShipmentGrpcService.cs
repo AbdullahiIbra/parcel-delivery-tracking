@@ -27,6 +27,13 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
                 "Sender and recipient are required"));
         }
 
+        if (request.HasCustomerId && !await database.Users.AnyAsync(
+            u => u.Id == request.CustomerId && u.Role == "Customer" && u.AccountStatus == "Active",
+            context.CancellationToken))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Customer must be an active customer"));
+        }
+
         DateTime createdAt = DateTime.UtcNow;
 
         var shipment = new Shipment
@@ -34,6 +41,24 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
             TrackingNumber = Guid.NewGuid().ToString("N"),
             Sender = request.Sender.Trim(),
             Recipient = request.Recipient.Trim(),
+            SenderStreetAddress = OptionalText(request.SenderContact?.StreetAddress),
+            SenderPostalCode = OptionalText(request.SenderContact?.PostalCode),
+            SenderCity = OptionalText(request.SenderContact?.City),
+            SenderCountry = OptionalText(request.SenderContact?.Country),
+            SenderEmail = OptionalText(request.SenderContact?.Email),
+            SenderPhoneNumber = OptionalText(request.SenderContact?.PhoneNumber),
+            RecipientStreetAddress = OptionalText(request.RecipientContact?.StreetAddress),
+            RecipientPostalCode = OptionalText(request.RecipientContact?.PostalCode),
+            RecipientCity = OptionalText(request.RecipientContact?.City),
+            RecipientCountry = OptionalText(request.RecipientContact?.Country),
+            RecipientEmail = OptionalText(request.RecipientContact?.Email),
+            RecipientPhoneNumber = OptionalText(request.RecipientContact?.PhoneNumber),
+            CustomerId = request.HasCustomerId ? request.CustomerId : null,
+            ParcelDescription = OptionalText(request.ParcelDescription),
+            Weight = request.HasWeight ? Measurement(request.Weight) : null,
+            LengthCm = request.HasLengthCm ? Measurement(request.LengthCm) : null,
+            WidthCm = request.HasWidthCm ? Measurement(request.WidthCm) : null,
+            HeightCm = request.HasHeightCm ? Measurement(request.HeightCm) : null,
             Status = "Registered",
             CreatedAt = createdAt
         };
@@ -106,6 +131,20 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         await database.SaveChangesAsync(context.CancellationToken);
 
         return ToResponse(shipment);
+    }
+
+    private static string? OptionalText(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static decimal Measurement(double value)
+    {
+        if (!double.IsFinite(value) || value <= 0 || value > 99999999.99 || value != Math.Round(value, 2))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument,
+                "Measurements must be positive, at most 99999999.99 and have at most two decimal places"));
+        }
+
+        return (decimal)value;
     }
 
     private static ShipmentResponse ToResponse(Shipment shipment)

@@ -33,12 +33,62 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal?>("LengthCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("ParcelDescription")
+                        .HasColumnType("text");
+
                     b.Property<string>("Recipient")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("RecipientCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RecipientCountry")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RecipientEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RecipientPhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RecipientPostalCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("RecipientStreetAddress")
+                        .HasColumnType("text");
+
                     b.Property<string>("Sender")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderCity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderCountry")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderPhoneNumber")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderPostalCode")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenderStreetAddress")
                         .HasColumnType("text");
 
                     b.Property<string>("Status")
@@ -49,7 +99,20 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal?>("Weight")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal?>("WidthCm")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("TrackingNumber")
+                        .IsUnique();
 
                     b.ToTable("Shipments");
                 });
@@ -157,12 +220,20 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.Shipment", b =>
+                {
+                    b.HasOne("ParcelDeliveryTracking.DataServer.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.StatusHistory", b =>
                 {
                     b.HasOne("ParcelDeliveryTracking.DataServer.Models.Shipment", null)
                         .WithMany("History")
                         .HasForeignKey("ShipmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

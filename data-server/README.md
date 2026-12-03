@@ -30,6 +30,15 @@ dotnet run --project data-server --launch-profile http
 
 The server applies migrations and listens on `http://localhost:5187`. In Rider, use the data server’s `http` profile.
 
+## Demo shipment
+
+With the data server running against a test database, run this from the repository root.
+The sample uses fictional contacts. To link it to an existing active customer, add their numeric `customerId` to the request.
+
+```sh
+grpcurl -plaintext -import-path contracts -proto shipment.proto -d @ localhost:5187 shipment.ShipmentService/CreateShipment < data-server/examples/create-shipment.json
+```
+
 ## Demo accounts
 
 | Role | Login email | Password environment variable |
