@@ -20,17 +20,25 @@ import org.springframework.web.bind.annotation.RestController;
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.UpdateStatusRequest;
+import via.sep3.parceltracking.security.RequireRoles;
+import via.sep3.parceltracking.security.Role;
 import via.sep3.parceltracking.service.ShipmentService;
 
 import java.net.URI;
 
 @RestController
 @RequestMapping("/api/shipments")
-@Tag(name = "Shipments (existing)", description = "Calls gRPC shipment.ShipmentService. "
-        + "No server authentication, role or ownership checks; Blazor restrictions do not protect these endpoints. "
+@Tag(name = "Shipments", description = "Calls gRPC shipment.ShipmentService. "
+        + "Protected by SessionAuthFilter (Authorization: Bearer <token>) and role guards. "
         + "Each gRPC call has a 5 second deadline, with no application retries.")
+@ApiResponse(responseCode = "401", description = "Missing, invalid, expired, or revoked session token", content =
+        @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "403", description = "Authenticated user does not have the required role", content =
+        @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
 @ApiResponse(responseCode = "502", description = "Downstream failure or timeout. Detail: `Data server unavailable: {gRPC code}`. "
         + "A write may already have been saved.", content =
+        @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(responseCode = "503", description = "Authentication service unavailable (fail closed)", content =
         @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
 public class ShipmentController {
 
@@ -41,7 +49,8 @@ public class ShipmentController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a shipment", description = "Intended role: Employee. Calls gRPC CreateShipment. "
+    @RequireRoles(Role.EMPLOYEE)
+    @Operation(summary = "Create a shipment", description = "Required role: Employee. Calls gRPC CreateShipment. "
             + "Returns a generated tracking number, Registered status and creation time.")
     @ApiResponse(responseCode = "201", description = "Shipment saved", headers =
             @Header(name = "Location", description = "Relative URL /api/shipments/{trackingNumber}",
@@ -59,8 +68,9 @@ public class ShipmentController {
     }
 
     @GetMapping("/{trackingNumber}")
+    @RequireRoles({Role.CUSTOMER, Role.EMPLOYEE, Role.ADMINISTRATOR})
     @Operation(summary = "Find a shipment by tracking number",
-            description = "Intended roles: Customer and Employee. Calls gRPC GetShipment.")
+            description = "Required roles: Customer, Employee, or Administrator. Calls gRPC GetShipment.")
     @ApiResponse(responseCode = "200", description = "Shipment found", content =
             @Content(mediaType = "application/json", schema = @Schema(implementation = ShipmentResponse.class)))
     @ApiResponse(responseCode = "404", description = "Shipment not found (gRPC NOT_FOUND)",
@@ -72,7 +82,8 @@ public class ShipmentController {
     }
 
     @PatchMapping("/{trackingNumber}/status")
-    @Operation(summary = "Update a shipment status", description = "Intended role: Employee. "
+    @RequireRoles(Role.EMPLOYEE)
+    @Operation(summary = "Update a shipment status", description = "Required role: Employee. "
             + "Calls gRPC GetShipment, then UpdateShipmentStatus (5 seconds each). Only the next status is allowed: "
             + "Registered -> In Transit -> Out for Delivery -> Delivered.")
     @ApiResponse(responseCode = "200", description = "Updated shipment", content =

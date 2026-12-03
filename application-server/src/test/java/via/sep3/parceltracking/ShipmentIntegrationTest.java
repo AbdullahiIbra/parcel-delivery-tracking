@@ -1,6 +1,7 @@
 package via.sep3.parceltracking;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +31,23 @@ class ShipmentIntegrationTest {
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final JsonMapper mapper = new JsonMapper();
+    private String employeeToken;
+
+    @BeforeEach
+    void authenticateEmployee() throws Exception {
+        String password = System.getenv("DemoAccounts__EmployeePassword");
+        assertNotNull(password, "Set DemoAccounts__EmployeePassword to run ShipmentIntegrationTest");
+        HttpRequest login = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/auth/login"))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"email\":\"employee.demo@example.invalid\",\"password\":\"" + password + "\"}"))
+                .build();
+        HttpResponse<String> response = client.send(login, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response.body());
+        employeeToken = mapper.readTree(response.body()).get("token").asString();
+    }
 
     @AfterEach
     void closeClient() {
@@ -143,6 +161,7 @@ class ShipmentIntegrationTest {
                 .uri(URI.create("http://127.0.0.1:" + port + "/api/shipments" + path))
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + employeeToken)
                 .method(method, HttpRequest.BodyPublishers.ofString(body))
                 .build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());

@@ -1,25 +1,19 @@
 openapi: 3.0.3
 info:
-  title: Account contracts (proposed, not implemented)
-  version: S02-T03
+  title: Account & Authentication contracts
+  version: S03-T05
   description: >-
-    Java forwards requests unchanged to C# through account.AccountService.
-    C# validates input, stores password hashes and checks credentials.
-    Responses contain account data, never passwords or hashes.
-    Login does not authenticate later REST requests; access checks in Blazor are local.
+    Java forwards credentials to C# through account.AccountService and manages opaque
+    server-side sessions through session.SessionService (SHA-256 token hashes, 30-minute sliding expiry).
+    Protected endpoints require `Authorization: Bearer <token>` and enforce backend role guards in Java.
+    Responses never include passwords or password hashes.
     Each gRPC call has a 5 second deadline with no automatic retries.
-    Errors use application/problem+json without credentials, hashes or internal exception text
 paths:
   /api/accounts:
     post:
-      tags: [Accounts (proposed)]
+      tags: [Accounts]
       operationId: registerCustomer
-      summary: Proposed customer registration
-      description: >-
-        Calls account.AccountService/RegisterCustomer without requiring login.
-        C# generates the id, assigns Customer and saves the account before returning 201.
-        After registration, the user logs in separately.
-        On 502, try login before registering again: the account may already be saved
+      summary: Customer registration (public)
       requestBody:
         required: true
         content:
@@ -36,7 +30,7 @@ paths:
         '400':
           $ref: '#/components/responses/InvalidInput'
         '409':
-          description: C# returns ALREADY_EXISTS; detail is Email is already registered
+          description: Email is already registered
           content:
             application/problem+json:
               schema:
@@ -45,13 +39,12 @@ paths:
           $ref: '#/components/responses/DownstreamFailure'
   /api/auth/login:
     post:
-      tags: [Accounts (proposed)]
+      tags: [Authentication]
       operationId: login
-      summary: Proposed shared login
+      summary: Shared login (public)
       description: >-
-        Calls account.AccountService/Login for Customer, Employee and Administrator.
-        C# checks the stored password hash and whether the account is active.
-        Returns account data for Blazor claims after a successful login
+        Verifies credentials via account.AccountService/Login and creates an opaque server-side
+        session via session.SessionService/CreateSession. Returns the raw token once plus account details.
       requestBody:
         required: true
         content:
@@ -60,22 +53,84 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Public account data for Blazor claims
+          description: Login succeeded; returns opaque session token, expiry, and public account details
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AccountResponse'
+                $ref: '#/components/schemas/LoginResponse'
         '400':
           $ref: '#/components/responses/InvalidInput'
         '401':
-          description: Unknown email, wrong password or inactive account; gRPC UNAUTHENTICATED, detail is Invalid email or password
+          description: Unknown email, wrong password, or inactive account
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '502':
           $ref: '#/components/responses/DownstreamFailure'
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Revoke current session (authenticated)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Session revoked immediately
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      operationId: currentAccount
+      summary: Get current authenticated account (Customer, Employee, or Administrator)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current verified account details from the database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+  /api/admin/users/{userId}/sessions:
+    delete:
+      tags: [Administration]
+      operationId: revokeUserSessions
+      summary: Revoke all active sessions for a user (Administrator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '204':
+          description: All sessions for the user were revoked
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
   schemas:
     RegisterCustomerRequest:
       type: object
@@ -85,34 +140,23 @@ components:
         fullName:
           type: string
           pattern: '\S'
-          description: Nonblank name; C# trims surrounding whitespace
-          example: Alex Jensen
         email:
-          $ref: '#/components/schemas/Email'
+          type: string
         password:
-          $ref: '#/components/schemas/Password'
+          type: string
+          format: password
+          writeOnly: true
     LoginRequest:
       type: object
       additionalProperties: false
       required: [email, password]
       properties:
         email:
-          $ref: '#/components/schemas/Email'
+          type: string
         password:
-          $ref: '#/components/schemas/Password'
-    Email:
-      type: string
-      minLength: 1
-      description: >-
-        C# trims surrounding whitespace, then checks ^[^\s@]+@[^\s@]+\.[^\s@]+$.
-        It uses ToLowerInvariant() for duplicate checks and login lookup
-      example: alex@example.com
-    Password:
-      type: string
-      format: password
-      writeOnly: true
-      pattern: '\S'
-      description: Nonblank password; keep case and whitespace unchanged. Never return, log or cache it
+          type: string
+          format: password
+          writeOnly: true
     AccountResponse:
       type: object
       additionalProperties: false
@@ -121,58 +165,68 @@ components:
         id:
           type: integer
           format: int32
-          minimum: 1
-          description: Account ID generated by C#
-          example: 1
         fullName:
           type: string
-          description: Name with surrounding whitespace removed
-          example: Alex Jensen
         email:
           type: string
-          description: Lowercase email with surrounding whitespace removed
-          example: alex@example.com
         role:
           type: string
           enum: [Customer, Employee, Administrator]
-          description: Role stored in the account
+    LoginResponse:
+      type: object
+      additionalProperties: false
+      required: [token, expiresAt, account]
+      properties:
+        token:
+          type: string
+          description: Opaque server-side session token; send as Authorization Bearer token
+        expiresAt:
+          type: string
+          format: date-time
+        account:
+          $ref: '#/components/schemas/AccountResponse'
     Problem:
       type: object
       required: [title, status, detail, instance]
       properties:
         type:
           type: string
-          description: Problem type; may be omitted for about:blank
-          example: about:blank
         title:
           type: string
-          description: HTTP status name, such as Bad Request
         status:
           type: integer
           format: int32
-          description: Same status as the HTTP response
         detail:
           type: string
-          description: Error message; input errors name the field without repeating its value
         instance:
           type: string
-          description: Request path
-          example: /api/auth/login
   responses:
     InvalidInput:
-      description: >-
-        Missing or malformed JSON, extra fields, or invalid fields.
-        Java checks JSON and required fields; C# validates the values.
-        gRPC INVALID_ARGUMENT maps to 400
+      description: Missing, malformed, or invalid input
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked session token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated user lacks required role
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     DownstreamFailure:
-      description: >-
-        Any other gRPC failure, including timeout or an unimplemented service.
-        Detail is `Data server unavailable: {gRPC code}`.
-        The account may already be saved; do not retry automatically
+      description: Downstream gRPC failure or timeout
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    AuthUnavailable:
+      description: Data server unavailable during session validation (fail closed)
       content:
         application/problem+json:
           schema:
