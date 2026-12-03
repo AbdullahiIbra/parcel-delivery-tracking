@@ -9,6 +9,7 @@ public class AppDbContext : DbContext {
     public DbSet<Shipment> Shipments { get; set; }
     public DbSet<StatusHistory> StatusHistories { get; set; }
     public DbSet<User> Users { get; set; }
+    public DbSet<UserSession> UserSessions { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         base.OnModelCreating(modelBuilder);
@@ -16,6 +17,16 @@ public class AppDbContext : DbContext {
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
             .IsUnique();
+
+        modelBuilder.Entity<UserSession>()
+            .HasIndex(s => s.TokenHash)
+            .IsUnique();
+
+        modelBuilder.Entity<UserSession>()
+            .HasOne(s => s.User)
+            .WithMany()
+            .HasForeignKey(s => s.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<User>().HasData(
             new User {

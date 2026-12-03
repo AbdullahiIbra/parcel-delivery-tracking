@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
+
+package session;
+
+import "account.proto";
+
+// Server-side opaque sessions stored as SHA-256 token hashes in PostgreSQL.
+// Java uses a 5 second deadline per call with no automatic retries.
+service SessionService {
+  // Creates a new 30-minute sliding session for an active user and returns the raw token once.
+  rpc CreateSession (CreateSessionRequest) returns (SessionResponse);
+
+  // Validates a raw token, checks active user status, returns current DB role,
+  // and extends sliding 30-minute expiry at most once per minute.
+  // Missing, unknown, expired, or deactivated user -> UNAUTHENTICATED.
+  rpc ValidateSession (SessionTokenRequest) returns (SessionResponse);
+
+  // Immediately revokes a single session by raw token.
+  rpc RevokeSession (SessionTokenRequest) returns (RevokeSessionResponse);
+
+  // Immediately revokes all active sessions for a user.
+  rpc RevokeUserSessions (RevokeUserSessionsRequest) returns (RevokeSessionResponse);
+}
+
+message CreateSessionRequest {
+  int32 user_id = 1;
+}
+
+message SessionTokenRequest {
+  string token = 1;
+}
+
+message RevokeUserSessionsRequest {
+  int32 user_id = 1;
+}
+
+message SessionResponse {
+  // Populated on CreateSession; empty on ValidateSession.
+  string token = 1;
+  // ISO-8601 UTC timestamp when the session expires.
+  string expires_at = 2;
+  // Current account details read from the database (including up-to-date role).
+  account.AccountResponse account = 3;
+}
+
+message RevokeSessionResponse {
+  int32 revoked_count = 1;
+}
