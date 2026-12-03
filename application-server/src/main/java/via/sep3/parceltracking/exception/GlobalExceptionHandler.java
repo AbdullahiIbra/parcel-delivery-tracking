@@ -24,14 +24,32 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail handleServiceUnavailable(ServiceUnavailableException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
     @ExceptionHandler(StatusRuntimeException.class)
     public ProblemDetail handleGrpcError(StatusRuntimeException exception) {
-
         return switch (exception.getStatus().getCode()) {
             case INVALID_ARGUMENT ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_REQUEST,
                     "Invalid request data");
+            case UNAUTHENTICATED ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid email or password");
             case ALREADY_EXISTS ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.CONFLICT,

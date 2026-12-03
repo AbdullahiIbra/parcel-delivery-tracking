@@ -31,6 +31,7 @@ service ShipmentService {
 message CreateShipmentRequest {
   string sender = 1;
   string recipient = 2;
+  // Returns INVALID_ARGUMENT if the supplied customer_id does not belong to an active customer.
   optional int32 customer_id = 3;
   ContactDetails sender_contact = 4;
   ContactDetails recipient_contact = 5;
