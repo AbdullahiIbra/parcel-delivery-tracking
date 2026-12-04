@@ -5,25 +5,26 @@ option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
 
 package shipment;
 
-// Existing service with no caller authentication, role or ownership checks
-// Java uses a 5 second deadline per call with no automatic retries
-// INVALID_ARGUMENT -> REST 400, NOT_FOUND -> REST 404, other failures -> REST 502
-// A write may be saved even if the call fails
+// Internal data-server service; Java enforces authentication, roles and ownership.
+// Java uses a 5 second deadline per call with no automatic retries.
+// INVALID_ARGUMENT -> REST 400, NOT_FOUND -> REST 404, other failures -> REST 502.
 service ShipmentService {
-  // Intended role: Employee, not enforced by the server
-  // C# rejects blank sender or recipient with INVALID_ARGUMENT and trims both
-  // Creates a tracking number and sets the status to Registered
+  // C# rejects blank sender or recipient with INVALID_ARGUMENT and trims both.
+  // Creates a tracking number, sets status to Registered and saves initial history.
   rpc CreateShipment (CreateShipmentRequest) returns (ShipmentResponse);
 
-  // Intended roles: Customer and Employee, not enforced by the server
-  // Exact text lookup with no trimming or format check, missing result -> NOT_FOUND
+  // Exact text lookup with no trimming or format check, missing result -> NOT_FOUND.
+  // Returns shipment details and chronologically ordered timestamped history.
   rpc GetShipment (GetShipmentRequest) returns (ShipmentResponse);
 
-  // Intended role: Employee, not enforced by the server
-  // C# looks up first: NOT_FOUND precedes INVALID_ARGUMENT for an unknown status
-  // C# checks allowed status values, but not transitions
-  // Java calls GetShipment first and permits only the next transition, else REST 409
-  // Lookup and update are separate calls, each with a 5 second deadline
+  // Returns all shipments owned by the given customer_id (newest first) with ordered history.
+  rpc ListCustomerShipments (ListCustomerShipmentsRequest) returns (ShipmentListResponse);
+
+  // Employee lookup: returns shipments (newest first) with optional text and status filters.
+  rpc SearchShipments (SearchShipmentsRequest) returns (ShipmentListResponse);
+
+  // C# looks up first: NOT_FOUND precedes INVALID_ARGUMENT for an unknown status.
+  // Java checks allowed status transitions before calling this RPC.
   rpc UpdateShipmentStatus (UpdateShipmentStatusRequest) returns (ShipmentResponse);
 }
 
@@ -56,14 +57,28 @@ message GetShipmentRequest {
   string tracking_number = 1;
 }
 
-message UpdateShipmentStatusRequest {
-  string tracking_number = 1;
-  // Exactly Registered, In Transit, Out for Delivery or Delivered
-  // Java rejects blank input with REST 400
+message ListCustomerShipmentsRequest {
+  int32 customer_id = 1;
+}
+
+message SearchShipmentsRequest {
+  string query = 1;
   string status = 2;
 }
 
-// All fields are returned on success, REST uses camelCase for underscore names
+message UpdateShipmentStatusRequest {
+  string tracking_number = 1;
+  // Exactly Registered, In Transit, Out for Delivery or Delivered
+  string status = 2;
+}
+
+message StatusHistoryEntry {
+  string status = 1;
+  // UTC timestamp in ISO-8601 format
+  string timestamp = 2;
+}
+
+// Core fields (1-5) are always populated; optional detail fields are set when stored.
 message ShipmentResponse {
   // Server-generated tracking number: 32 lowercase hexadecimal characters
   string tracking_number = 1;
@@ -72,4 +87,18 @@ message ShipmentResponse {
   string status = 4;
   // Shipment creation time in UTC
   string created_at = 5;
+  optional int32 customer_id = 6;
+  ContactDetails sender_contact = 7;
+  ContactDetails recipient_contact = 8;
+  string parcel_description = 9;
+  optional double weight = 10;
+  optional double length_cm = 11;
+  optional double width_cm = 12;
+  optional double height_cm = 13;
+  // Chronologically ordered status history (oldest -> latest)
+  repeated StatusHistoryEntry history = 14;
+}
+
+message ShipmentListResponse {
+  repeated ShipmentResponse shipments = 1;
 }
