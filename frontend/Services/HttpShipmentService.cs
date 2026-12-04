@@ -1,77 +1,111 @@
+using System.Net;
 using ParcelDeliveryTracking.Frontend.DTOs;
-using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace ParcelDeliveryTracking.Frontend.Services;
 
 public class HttpShipmentService : IShipmentService
 {
-    private readonly HttpClient client;
+    private readonly ApiClient apiClient;
 
-    public HttpShipmentService(HttpClient client)
+    public HttpShipmentService(ApiClient apiClient)
     {
-        this.client = client;
+        this.apiClient = apiClient;
     }
 
     public async Task<ShipmentDto> CreateShipmentAsync(
         CreateShipmentDto request)
     {
-        HttpResponseMessage httpResponse =
-            await client.PostAsJsonAsync("api/shipments", request);
+        // Only the backend decides whether this user may register parcels.
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Post,
+            "api/shipments",
+            request,
+            requiresAuthentication: true);
 
-        string response =
-            await httpResponse.Content.ReadAsStringAsync();
+        CheckResponse(response);
 
-        if (!httpResponse.IsSuccessStatusCode)
-        {
-            throw new Exception(response);
-        }
-
-        return JsonSerializer.Deserialize<ShipmentDto>(
-            response,
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            })!;
+        return await ReadShipmentAsync(response);
     }
 
     public async Task<ShipmentDto> GetShipmentAsync(
         string trackingNumber)
     {
-        HttpResponseMessage httpResponse =
-            await client.GetAsync($"api/shipments/{trackingNumber}");
+        // Encode the number so it stays within one URL path segment.
+        string number = Uri.EscapeDataString(trackingNumber.Trim());
 
-        string response =
-            await httpResponse.Content.ReadAsStringAsync();
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            $"api/shipments/{number}",
+            requiresAuthentication: true);
 
-        if (!httpResponse.IsSuccessStatusCode)
-        {
-            throw new Exception(response);
-        }
+        CheckResponse(response);
 
-        return JsonSerializer.Deserialize<ShipmentDto>(
-            response,
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            })!;
+        return await ReadShipmentAsync(response);
     }
 
     public async Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request)
     {
-        HttpResponseMessage httpResponse =
-            await client.PatchAsJsonAsync(
-                $"api/shipments/{trackingNumber}/status",
-                request);
+        string number = Uri.EscapeDataString(trackingNumber.Trim());
 
-        string response =
-            await httpResponse.Content.ReadAsStringAsync();
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Patch,
+            $"api/shipments/{number}/status",
+            request,
+            requiresAuthentication: true);
 
-        if (!httpResponse.IsSuccessStatusCode)
+        CheckResponse(response);
+    }
+
+    private static async Task<ShipmentDto> ReadShipmentAsync(
+        HttpResponseMessage response)
+    {
+        // Web JSON defaults match Java's camelCase response fields.
+        ShipmentDto? shipment =
+            await response.Content.ReadFromJsonAsync<ShipmentDto>();
+
+        return shipment
+            ?? throw new InvalidOperationException(
+                "The server returned an empty shipment response.");
+    }
+
+    private static void CheckResponse(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
         {
-            throw new Exception(response);
+            return;
         }
+
+        // Show understandable messages instead of raw backend errors.
+        string message = response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized =>
+                "Your session is no longer valid. Please log in again.",
+
+            HttpStatusCode.Forbidden =>
+                "You do not have permission to perform this action.",
+
+            HttpStatusCode.NotFound =>
+                "Shipment not found or unavailable.",
+
+            HttpStatusCode.BadRequest =>
+                "Please check the information you entered.",
+
+            HttpStatusCode.Conflict =>
+                "The action conflicts with the current saved data.",
+
+            HttpStatusCode.BadGateway
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout =>
+                "The service is temporarily unavailable. Please try again later.",
+
+            _ => "The request could not be completed."
+        };
+
+        throw new HttpRequestException(
+            message,
+            null,
+            response.StatusCode);
     }
 }

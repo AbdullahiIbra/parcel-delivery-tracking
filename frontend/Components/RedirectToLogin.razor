@@ -1,0 +1,17 @@
+@inject NavigationManager Navigation
+
+<p>
+    Please <a href="login">log in</a> to continue.
+</p>
+
+@code {
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Redirect after interactive rendering starts.
+            // Keep navigation inside the current Blazor circuit.
+            Navigation.NavigateTo("/login", replace: true);
+        }
+    }
+}

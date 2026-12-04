@@ -1,6 +1,71 @@
-﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<Router AppAssembly="typeof(Program).Assembly"
+        NotFoundPage="typeof(Pages.NotFound)">
+
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)"/>
-        <FocusOnNavigate RouteData="routeData" Selector="h1"/>
+
+        @if (IsPublicPage(routeData.PageType))
+        {
+            @* These pages do not require a login. *@
+            <RouteView RouteData="routeData"
+                       DefaultLayout="typeof(Layout.MainLayout)" />
+
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        }
+        else
+        {
+            @* Protected pages render only for an allowed identity. *@
+            <AuthorizeView Roles="@RequiredRoles(routeData.PageType)">
+                <Authorized>
+                    <RouteView RouteData="routeData"
+                               DefaultLayout="typeof(Layout.MainLayout)" />
+
+                    <FocusOnNavigate RouteData="routeData"
+                                     Selector="h1" />
+                </Authorized>
+
+                <NotAuthorized Context="auth">
+                    <LayoutView Layout="typeof(Layout.MainLayout)">
+                        @if (auth.User.Identity?.IsAuthenticated == true)
+                        {
+                            @* Logged in, but this role cannot open the page. *@
+                            <h1>Access denied</h1>
+                            <p>You do not have permission to open this page.</p>
+                            <a href="track-shipment">Back to tracking</a>
+                        }
+                        else
+                        {
+                            <RedirectToLogin />
+                        }
+                    </LayoutView>
+                </NotAuthorized>
+            </AuthorizeView>
+        }
+
     </Found>
 </Router>
+
+@code {
+    private static bool IsPublicPage(Type pageType)
+    {
+        // Logout remains accessible so local state can always be cleared.
+        return pageType == typeof(Pages.Login)
+            || pageType == typeof(Pages.Register)
+            || pageType == typeof(Pages.Logout)
+            || pageType == typeof(Pages.Error)
+            || pageType == typeof(Pages.NotFound);
+    }
+
+    private static string? RequiredRoles(Type pageType)
+    {
+        if (pageType == typeof(Pages.CreateShipment)
+            || pageType == typeof(Pages.UpdateShipmentStatus))
+        {
+            return "Employee";
+        }
+
+        // Other pages require login, without an additional role restriction.
+        return null;
+    }
+}

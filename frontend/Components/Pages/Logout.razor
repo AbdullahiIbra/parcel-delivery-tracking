@@ -1,0 +1,71 @@
+@page "/logout"
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IAuthService AuthService
+
+<PageTitle>Log out</PageTitle>
+
+<h1>Log out</h1>
+
+@if (!finished)
+{
+    <p>Do you want to log out?</p>
+
+    <button class="btn btn-primary"
+            disabled="@isSubmitting"
+            @onclick="HandleLogoutAsync">
+        @(isSubmitting ? "Logging out..." : "Log out")
+    </button>
+}
+else
+{
+    <div class="@messageClass" role="status">
+        @message
+    </div>
+
+    <a href="login" class="btn btn-primary">Go to login</a>
+}
+
+@code {
+    private bool isSubmitting;
+    private bool finished;
+    private string message = "";
+    private string messageClass = "alert alert-success";
+
+    private async Task HandleLogoutAsync()
+    {
+        // Prevent repeated clicks while the request is running.
+        if (isSubmitting)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+
+        try
+        {
+            // The service clears local authentication in its finally block.
+            var result = await AuthService.LogoutAsync();
+
+            if (result.IsSuccess)
+            {
+                message = result.StatusCode == 204
+                    ? "You have logged out."
+                    : "You are signed out. Please log in again to continue.";
+            }
+            else
+            {
+                // Local sign-out happened, but server revocation is uncertain.
+                messageClass = "alert alert-warning";
+                message =
+                    "You are signed out here, but server logout could not " +
+                    "be confirmed. Your server session may still be active.";
+            }
+
+            finished = true;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+}
