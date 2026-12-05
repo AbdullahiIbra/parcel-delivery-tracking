@@ -81,6 +81,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
     {
         Shipment? shipment = await database.Shipments
             .AsNoTracking()
+            .Include(item => item.History)
             .FirstOrDefaultAsync(
                 item => item.TrackingNumber == request.TrackingNumber,
                 context.CancellationToken);
@@ -95,11 +96,77 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         return ToResponse(shipment);
     }
 
+    public override async Task<ShipmentListResponse> ListCustomerShipments(
+        ListCustomerShipmentsRequest request,
+        ServerCallContext context)
+    {
+        if (request.CustomerId <= 0)
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "Customer ID must be positive"));
+        }
+
+        List<Shipment> shipments = await database.Shipments
+            .AsNoTracking()
+            .Include(item => item.History)
+            .Where(item => item.CustomerId == request.CustomerId)
+            .OrderByDescending(item => item.CreatedAt)
+            .ThenByDescending(item => item.Id)
+            .ToListAsync(context.CancellationToken);
+
+        var response = new ShipmentListResponse();
+        response.Shipments.AddRange(shipments.Select(ToResponse));
+        return response;
+    }
+
+    public override async Task<ShipmentListResponse> SearchShipments(
+        SearchShipmentsRequest request,
+        ServerCallContext context)
+    {
+        IQueryable<Shipment> query = database.Shipments
+            .AsNoTracking()
+            .Include(item => item.History);
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            string statusFilter = request.Status.Trim();
+            if (!IsValidStatus(statusFilter))
+            {
+                throw new RpcException(new Status(
+                    StatusCode.InvalidArgument,
+                    "Unknown shipment status"));
+            }
+
+            query = query.Where(item => item.Status == statusFilter);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Query))
+        {
+            string term = request.Query.Trim().ToLowerInvariant();
+            query = query.Where(item =>
+                item.TrackingNumber.ToLower().Contains(term) ||
+                item.Sender.ToLower().Contains(term) ||
+                item.Recipient.ToLower().Contains(term) ||
+                (item.ParcelDescription != null && item.ParcelDescription.ToLower().Contains(term)));
+        }
+
+        List<Shipment> shipments = await query
+            .OrderByDescending(item => item.CreatedAt)
+            .ThenByDescending(item => item.Id)
+            .ToListAsync(context.CancellationToken);
+
+        var response = new ShipmentListResponse();
+        response.Shipments.AddRange(shipments.Select(ToResponse));
+        return response;
+    }
+
     public override async Task<ShipmentResponse> UpdateShipmentStatus(
         UpdateShipmentStatusRequest request,
         ServerCallContext context)
     {
         Shipment? shipment = await database.Shipments
+            .Include(item => item.History)
             .FirstOrDefaultAsync(
                 item => item.TrackingNumber == request.TrackingNumber,
                 context.CancellationToken);
@@ -111,7 +178,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
                 "Shipment not found"));
         }
 
-        if (request.Status is not ("Registered" or "In Transit" or "Out for Delivery" or "Delivered"))
+        if (!IsValidStatus(request.Status))
         {
             throw new RpcException(new Status(
                 StatusCode.InvalidArgument,
@@ -120,18 +187,23 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
 
         shipment.Status = request.Status;
 
-        database.StatusHistories.Add(new StatusHistory
+        var entry = new StatusHistory
         {
             ShipmentId = shipment.Id,
             Status = shipment.Status,
             Timestamp = DateTime.UtcNow
-        });
+        };
+        shipment.History.Add(entry);
+        database.StatusHistories.Add(entry);
 
         // Save the status and its history entry together
         await database.SaveChangesAsync(context.CancellationToken);
 
         return ToResponse(shipment);
     }
+
+    private static bool IsValidStatus(string status) =>
+        status is "Registered" or "In Transit" or "Out for Delivery" or "Delivered";
 
     private static string? OptionalText(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -147,15 +219,103 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         return (decimal)value;
     }
 
+    private static ContactDetails? ToContactDetails(
+        string? streetAddress,
+        string? postalCode,
+        string? city,
+        string? country,
+        string? email,
+        string? phoneNumber)
+    {
+        if (streetAddress is null && postalCode is null && city is null &&
+            country is null && email is null && phoneNumber is null)
+        {
+            return null;
+        }
+
+        return new ContactDetails
+        {
+            StreetAddress = streetAddress ?? "",
+            PostalCode = postalCode ?? "",
+            City = city ?? "",
+            Country = country ?? "",
+            Email = email ?? "",
+            PhoneNumber = phoneNumber ?? ""
+        };
+    }
+
     private static ShipmentResponse ToResponse(Shipment shipment)
     {
-        return new ShipmentResponse
+        var response = new ShipmentResponse
         {
             TrackingNumber = shipment.TrackingNumber,
             Sender = shipment.Sender,
             Recipient = shipment.Recipient,
             Status = shipment.Status,
-            CreatedAt = shipment.CreatedAt.ToUniversalTime().ToString("O")
+            CreatedAt = shipment.CreatedAt.ToUniversalTime().ToString("O"),
+            ParcelDescription = shipment.ParcelDescription ?? ""
         };
+
+        if (shipment.CustomerId.HasValue)
+        {
+            response.CustomerId = shipment.CustomerId.Value;
+        }
+
+        ContactDetails? senderContact = ToContactDetails(
+            shipment.SenderStreetAddress,
+            shipment.SenderPostalCode,
+            shipment.SenderCity,
+            shipment.SenderCountry,
+            shipment.SenderEmail,
+            shipment.SenderPhoneNumber);
+        if (senderContact is not null)
+        {
+            response.SenderContact = senderContact;
+        }
+
+        ContactDetails? recipientContact = ToContactDetails(
+            shipment.RecipientStreetAddress,
+            shipment.RecipientPostalCode,
+            shipment.RecipientCity,
+            shipment.RecipientCountry,
+            shipment.RecipientEmail,
+            shipment.RecipientPhoneNumber);
+        if (recipientContact is not null)
+        {
+            response.RecipientContact = recipientContact;
+        }
+
+        if (shipment.Weight.HasValue)
+        {
+            response.Weight = (double)shipment.Weight.Value;
+        }
+
+        if (shipment.LengthCm.HasValue)
+        {
+            response.LengthCm = (double)shipment.LengthCm.Value;
+        }
+
+        if (shipment.WidthCm.HasValue)
+        {
+            response.WidthCm = (double)shipment.WidthCm.Value;
+        }
+
+        if (shipment.HeightCm.HasValue)
+        {
+            response.HeightCm = (double)shipment.HeightCm.Value;
+        }
+
+        foreach (StatusHistory entry in shipment.History
+            .OrderBy(h => h.Timestamp)
+            .ThenBy(h => h.Id))
+        {
+            response.History.Add(new StatusHistoryEntry
+            {
+                Status = entry.Status,
+                Timestamp = entry.Timestamp.ToUniversalTime().ToString("O")
+            });
+        }
+
+        return response;
     }
 }
