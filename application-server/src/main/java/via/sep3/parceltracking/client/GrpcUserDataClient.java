@@ -56,6 +56,18 @@ public class GrpcUserDataClient {
 
         return toUserRecord(response);
     }
+    public UserRecord findActiveCustomerByEmail(String email) {
+        account.CustomerLookupRequest request =
+            account.CustomerLookupRequest.newBuilder()
+                .setEmail(email)
+                .build();
+
+        account.AccountResponse response = stub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .findActiveCustomerByEmail(request);
+
+        return toUserRecord(response);
+    }
 
     private static UserRecord toUserRecord(account.AccountResponse response) {
         return new UserRecord(
