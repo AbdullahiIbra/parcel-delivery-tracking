@@ -260,10 +260,10 @@ class ShipmentTrackingIntegrationTest {
             assertEquals(200, ownHistory.statusCode(), ownHistory.body());
             assertEquals(2, mapper.readTree(ownHistory.body()).size());
 
-            // Another customer's shipment and unlinked shipment are denied with 403
-            assertEquals(403, get(client, "/api/shipments/cccccccccccccccccccccccccccccccc", "cust-101").statusCode());
-            assertEquals(403, get(client, "/api/shipments/cccccccccccccccccccccccccccccccc/history", "cust-101").statusCode());
-            assertEquals(403, get(client, "/api/shipments/dddddddddddddddddddddddddddddddd", "cust-101").statusCode());
+            // Another customer's shipment and unlinked shipment now look like "not found"
+            assertEquals(404, get(client, "/api/shipments/cccccccccccccccccccccccccccccccc", "cust-101").statusCode());
+            assertEquals(404, get(client, "/api/shipments/cccccccccccccccccccccccccccccccc/history", "cust-101").statusCode());
+            assertEquals(404, get(client, "/api/shipments/dddddddddddddddddddddddddddddddd", "cust-101").statusCode());
 
             // Unknown tracking number returns 404
             assertEquals(404, get(client, "/api/shipments/does-not-exist", "cust-101").statusCode());

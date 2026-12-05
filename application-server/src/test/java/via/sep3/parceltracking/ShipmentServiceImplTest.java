@@ -5,6 +5,7 @@ import via.sep3.parceltracking.client.GrpcShipmentDataClient;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.exception.ForbiddenException;
+import via.sep3.parceltracking.exception.ShipmentNotFoundException;
 import via.sep3.parceltracking.exception.UnauthorizedException;
 import via.sep3.parceltracking.security.CurrentUser;
 import via.sep3.parceltracking.security.Role;
@@ -64,9 +65,9 @@ class ShipmentServiceImplTest {
 
         ShipmentServiceImpl service = new ShipmentServiceImpl(client);
 
-        assertThrows(ForbiddenException.class, () -> service.findById("tn-other", CUSTOMER_10));
-        assertThrows(ForbiddenException.class, () -> service.findHistoryById("tn-other", CUSTOMER_10));
-        assertThrows(ForbiddenException.class, () -> service.findById("tn-unlinked", CUSTOMER_10));
+        assertThrows(ShipmentNotFoundException.class, () -> service.findById("tn-other", CUSTOMER_10));
+        assertThrows(ShipmentNotFoundException.class, () -> service.findHistoryById("tn-other", CUSTOMER_10));
+        assertThrows(ShipmentNotFoundException.class, () -> service.findById("tn-unlinked", CUSTOMER_10));
         assertThrows(UnauthorizedException.class, () -> service.findById("tn-other", null));
     }
 

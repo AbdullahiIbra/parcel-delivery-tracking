@@ -7,6 +7,7 @@ import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.exception.ForbiddenException;
 import via.sep3.parceltracking.exception.InvalidTransitionException;
+import via.sep3.parceltracking.exception.ShipmentNotFoundException;
 import via.sep3.parceltracking.exception.UnauthorizedException;
 import via.sep3.parceltracking.security.CurrentUser;
 import via.sep3.parceltracking.security.Role;
@@ -86,7 +87,8 @@ public class ShipmentServiceImpl implements ShipmentService {
     private static void enforceReadAccess(ShipmentResponse shipment, CurrentUser currentUser) {
         if (currentUser.role() == Role.CUSTOMER &&
                 !Objects.equals(shipment.customerId(), currentUser.id())) {
-            throw new ForbiddenException("You do not have permission to view this shipment");
+            //404 instead of 403: a customer can't tell "not yours" form "doesn't exist"
+            throw new ShipmentNotFoundException(shipment.trackingNumber());
         }
     }
 }
