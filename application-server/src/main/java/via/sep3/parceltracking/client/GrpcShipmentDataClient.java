@@ -37,15 +37,48 @@ public class GrpcShipmentDataClient {
     }
 
     public ShipmentResponse createShipment(CreateShipmentRequest request) {
+
+        shipment.CreateShipmentRequest.Builder builder =
+            shipment.CreateShipmentRequest.newBuilder()
+                .setSender(request.sender().trim())
+                .setRecipient(request.recipient().trim())
+                .setCustomerId(request.customerId())
+                .setSenderContact(toGrpcContact(request.senderContact()))
+                .setRecipientContact(toGrpcContact(request.recipientContact()))
+                .setParcelDescription(request.parcelDescription().trim())
+                .setWeight(request.weight());
+
+        // Optional parcel dimensions
+        if (request.lengthCm() != null) {
+            builder.setLengthCm(request.lengthCm());
+        }
+
+        if (request.widthCm() != null) {
+            builder.setWidthCm(request.widthCm());
+        }
+
+        if (request.heightCm() != null) {
+            builder.setHeightCm(request.heightCm());
+        }
+
         try {
             return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .createShipment(shipment.CreateShipmentRequest.newBuilder()
-                            .setSender(request.sender())
-                            .setRecipient(request.recipient())
-                            .build()));
+                .createShipment(builder.build()));
         } catch (StatusRuntimeException exception) {
             throw translateError(exception, "");
         }
+    }
+
+    // S04-T02: Convert Java contact details to gRPC format
+    private static ContactDetails toGrpcContact(ContactDetailsDto contact) {
+        return ContactDetails.newBuilder()
+            .setStreetAddress(contact.streetAddress().trim())
+            .setPostalCode(contact.postalCode().trim())
+            .setCity(contact.city().trim())
+            .setCountry(contact.country().trim())
+            .setEmail(contact.email() == null ? "" : contact.email().trim())
+            .setPhoneNumber(contact.phoneNumber() == null ? "" : contact.phoneNumber().trim())
+            .build();
     }
 
     public ShipmentResponse getShipment(String trackingNumber) {

@@ -49,6 +49,55 @@ class ShipmentIntegrationTest {
         employeeToken = mapper.readTree(response.body()).get("token").asString();
     }
 
+    private int createTestCustomer() throws Exception {
+        String email = "shipment-test-" + UUID.randomUUID() + "@example.com";
+
+        String body = """
+                {
+                "fullName": "Shipment Test Customer",
+                "email": "%s",
+                "password": "TestPassword123!"}
+            """.formatted(email);
+
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create("http://127.0.0.1:" + port + "/api/accounts"))
+            .timeout(Duration.ofSeconds(15))
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+
+        HttpResponse<String> response =
+            client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(201, response.statusCode(), response.body());
+
+        return mapper.readTree(response.body()).get("id").asInt();
+    }
+
+    private String validShipmentBody(String sender, String recipient) throws Exception {
+        return """
+            {
+                "sender": "%s",
+                "recipient": "%s",
+                "customerId": %d,
+                "senderContact": {
+                    "streetAddress": "Main Street 10",
+                    "postalCode": "8700",
+                    "city": "Horsens",
+                    "country": "Denmark"
+                },
+                "recipientContact": {
+                    "streetAddress": "Second Street 20",
+                    "postalCode": "8000",
+                    "city": "Aarhus",
+                    "country": "Denmark"
+                },
+                "parcelDescription": "Test parcel",
+                "weight": 2.5
+            }
+            """.formatted(sender, recipient, createTestCustomer());
+    }
+
     @AfterEach
     void closeClient() {
         client.close();
@@ -56,9 +105,8 @@ class ShipmentIntegrationTest {
 
     @Test
     void createsAndFindsShipment() throws Exception {
-        HttpResponse<String> response = request("POST", "", """
-                {"sender":"  S02 test sender  ","recipient":"  S02 test recipient  "}
-                """);
+        HttpResponse<String> response = request("POST", "",
+            validShipmentBody("  S02 test sender  ", "  S02 test recipient  "));
 
         assertEquals(201, response.statusCode(), response.body());
         JsonNode shipment = mapper.readTree(response.body());
@@ -108,6 +156,53 @@ class ShipmentIntegrationTest {
     }
 
     @Test
+    void rejectsMissingRequiredFields() throws Exception {
+        String valid = validShipmentBody("Sender", "Recipient");
+
+        // Missing customer ID
+        assertProblem(request("POST", "",
+            valid.replaceAll("\"customerId\": \\d+", "\"customerId\": null")), 400);
+
+        // Empty parcel description
+        assertProblem(request("POST", "",
+            valid.replace("\"parcelDescription\": \"Test parcel\"",
+                "\"parcelDescription\": \"\"")), 400);
+
+        // Missing weight
+        assertProblem(request("POST", "",
+            valid.replace("\"weight\": 2.5", "\"weight\": null")), 400);
+
+        // Empty sender address
+        assertProblem(request("POST", "",
+            valid.replace("\"streetAddress\": \"Main Street 10\"",
+                "\"streetAddress\": \"\"")), 400);
+    }
+
+    @Test
+    void rejectsPartialDimensions() throws Exception {
+        String valid = validShipmentBody("Sender", "Recipient");
+
+        // Only length provided
+        assertProblem(request("POST", "",
+            valid.replace("\"weight\": 2.5",
+                "\"weight\": 2.5, \"lengthCm\": 30")), 400);
+
+        // Length and width provided, height missing
+        assertProblem(request("POST", "",
+            valid.replace("\"weight\": 2.5",
+                "\"weight\": 2.5, \"lengthCm\": 30, \"widthCm\": 20")), 400);
+    }
+
+    @Test
+    void rejectsInvalidCustomerId() throws Exception {
+        String valid = validShipmentBody("Sender", "Recipient");
+
+        assertProblem(request("POST", "",
+            valid.replaceAll("\"customerId\": \\d+",
+                "\"customerId\": 2147483647")), 400);
+    }
+
+    @Test
     void returnsNotFoundForUnknownShipment() throws Exception {
         String number = UUID.randomUUID().toString().replace("-", "");
         assertProblem(request("GET", "/" + number, ""), 404);
@@ -132,9 +227,9 @@ class ShipmentIntegrationTest {
     }
 
     private String createShipment() throws Exception {
-        HttpResponse<String> response = request("POST", "", """
-                {"sender":"S02 test sender","recipient":"S02 test recipient"}
-                """);
+        HttpResponse<String> response = request("POST", "",
+            validShipmentBody("S02 test sender", "S02 test recipient"));
+
         assertEquals(201, response.statusCode(), response.body());
         return mapper.readTree(response.body()).get("trackingNumber").asString();
     }
