@@ -11,4 +11,6 @@ public interface IShipmentService
     Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request);
+    
+    Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(string email);
 }

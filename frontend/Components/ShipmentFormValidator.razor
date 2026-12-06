@@ -1,0 +1,85 @@
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using ParcelDeliveryTracking.Frontend.DTOs
+@implements IDisposable
+
+@code {
+    // Supplied automatically by the surrounding EditForm.
+    [CascadingParameter]
+    private EditContext CurrentEditContext { get; set; } = default!;
+
+    private ValidationMessageStore messages = default!;
+
+    protected override void OnInitialized()
+    {
+        if (CurrentEditContext is null)
+        {
+            throw new InvalidOperationException(
+                "ShipmentFormValidator must be inside an EditForm.");
+        }
+
+        if (CurrentEditContext.Model is not CreateShipmentDto)
+        {
+            throw new InvalidOperationException(
+                "The form must use CreateShipmentDto.");
+        }
+
+        messages = new ValidationMessageStore(CurrentEditContext);
+
+        // EditForm requests validation before calling OnValidSubmit.
+        CurrentEditContext.OnValidationRequested += ValidateForm;
+    }
+
+    private void ValidateForm(
+        object? sender,
+        ValidationRequestedEventArgs args)
+    {
+        // Clear only the messages owned by this validator.
+        // InputNumber keeps responsibility for number-parsing errors.
+        messages.Clear();
+
+        var shipment = (CreateShipmentDto)CurrentEditContext.Model;
+
+        // Validate top-level attributes and IValidatableObject rules.
+        ValidateObject(shipment);
+
+        // Explicitly validate both nested contact objects.
+        ValidateObject(shipment.SenderContact);
+        ValidateObject(shipment.RecipientContact);
+
+        CurrentEditContext.NotifyValidationStateChanged();
+    }
+
+    private void ValidateObject(object model)
+    {
+        var results = new List<ValidationResult>();
+
+        Validator.TryValidateObject(
+            model,
+            new ValidationContext(model),
+            results,
+            validateAllProperties: true);
+
+        foreach (ValidationResult result in results)
+        {
+            // An empty member name represents a model-level error.
+            var members = result.MemberNames.DefaultIfEmpty("");
+
+            foreach (string member in members)
+            {
+                messages.Add(
+                    new FieldIdentifier(model, member),
+                    result.ErrorMessage ?? "Please check this field.");
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        // Remove the subscription when the form component is disposed.
+        if (CurrentEditContext is not null)
+        {
+            CurrentEditContext.OnValidationRequested -= ValidateForm;
+        }
+    }
+}

@@ -1,0 +1,76 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using ParcelDeliveryTracking.Frontend.DTOs
+
+<h3>@Title</h3>
+
+@* Unique IDs keep sender and recipient labels connected to the right inputs. *@
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-street")" class="form-label">
+        Street address
+    </label>
+    <InputText id="@($"{IdPrefix}-street")"
+               class="form-control"
+               @bind-Value="Contact.StreetAddress" />
+    <ValidationMessage For="() => Contact.StreetAddress" />
+</div>
+
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-postal")" class="form-label">
+        Postal code
+    </label>
+    <InputText id="@($"{IdPrefix}-postal")"
+               class="form-control"
+               @bind-Value="Contact.PostalCode" />
+    <ValidationMessage For="() => Contact.PostalCode" />
+</div>
+
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-city")" class="form-label">City</label>
+    <InputText id="@($"{IdPrefix}-city")"
+               class="form-control"
+               @bind-Value="Contact.City" />
+    <ValidationMessage For="() => Contact.City" />
+</div>
+
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-country")" class="form-label">
+        Country
+    </label>
+    <InputText id="@($"{IdPrefix}-country")"
+               class="form-control"
+               @bind-Value="Contact.Country" />
+    <ValidationMessage For="() => Contact.Country" />
+</div>
+
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-email")" class="form-label">
+        Contact email (optional)
+    </label>
+    <InputText id="@($"{IdPrefix}-email")"
+               type="email"
+               class="form-control"
+               @bind-Value="Contact.Email" />
+    <ValidationMessage For="() => Contact.Email" />
+</div>
+
+<div class="mb-3">
+    <label for="@($"{IdPrefix}-phone")" class="form-label">
+        Phone number (optional)
+    </label>
+    <InputText id="@($"{IdPrefix}-phone")"
+               type="tel"
+               class="form-control"
+               @bind-Value="Contact.PhoneNumber" />
+</div>
+
+@code {
+    // The parent form supplies the contact object to edit.
+    [Parameter, EditorRequired]
+    public ContactDetailsDto Contact { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string IdPrefix { get; set; } = "";
+
+    [Parameter]
+    public string Title { get; set; } = "";
+}
