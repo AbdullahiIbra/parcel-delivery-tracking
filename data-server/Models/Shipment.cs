@@ -20,6 +20,7 @@ public class Shipment
     public string? RecipientCountry { get; set; }
     public string? RecipientEmail { get; set; }
     public string? RecipientPhoneNumber { get; set; }
+    public int? CurrentCenterId { get; set; }
     public int? CustomerId { get; set; }
     public string? ParcelDescription { get; set; }
     [Precision(10, 2)]

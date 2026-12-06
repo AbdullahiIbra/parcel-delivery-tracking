@@ -1,6 +1,8 @@
 package via.sep3.parceltracking.service;
 
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
+import via.sep3.parceltracking.dto.DistributionCenterDto;
+import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.security.CurrentUser;
@@ -18,6 +20,10 @@ public interface ShipmentService {
     List<ShipmentResponse> findMyShipments(CurrentUser currentUser);
 
     List<ShipmentResponse> search(String query, String status);
+
+    List<DistributionCenterDto> listActiveCenters();
+
+    ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request);
 
     ShipmentResponse updateStatus(String trackingNumber, String status);
 }

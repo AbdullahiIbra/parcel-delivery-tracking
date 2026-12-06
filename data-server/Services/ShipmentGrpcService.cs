@@ -161,22 +161,86 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         return response;
     }
 
+    public override async Task<CenterListResponse> ListActiveCenters(
+        ListActiveCentersRequest request,
+        ServerCallContext context)
+    {
+        var centers = await database.DistributionCenters
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Id)
+            .Select(c => new CenterSummary { Id = c.Id, Name = c.Name })
+            .ToListAsync(context.CancellationToken);
+
+        var response = new CenterListResponse();
+        response.Centers.AddRange(centers);
+        return response;
+    }
+
+    public override async Task<ShipmentResponse> RecordMovement(
+        RecordMovementRequest request,
+        ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.TrackingNumber) || request.CenterId <= 0 ||
+            request.MovementType is not ("Arrival" or "Departure"))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument,
+                "A tracking number, positive center ID and movement type (Arrival or Departure) are required"));
+        }
+
+        var token = context.CancellationToken;
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+
+        var shipment = await LoadShipmentForUpdate(request.TrackingNumber, token);
+
+        // Keep the selected center active until the movement is saved
+        var center = await database.DistributionCenters
+            .FromSql($"""SELECT * FROM "DistributionCenters" WHERE "Id" = {request.CenterId} FOR SHARE""")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(token);
+        if (center is null || !center.IsActive)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Select an active distribution center"));
+        }
+
+        if (request.MovementType == "Arrival")
+        {
+            if (shipment.Status is not ("Registered" or "In Transit") || shipment.CurrentCenterId.HasValue)
+            {
+                throw new RpcException(new Status(StatusCode.FailedPrecondition,
+                    "Arrival requires a Registered or In Transit shipment with no current center"));
+            }
+            shipment.CurrentCenterId = center.Id;
+        }
+        else
+        {
+            if (shipment.Status != "In Transit" || shipment.CurrentCenterId != center.Id)
+            {
+                throw new RpcException(new Status(StatusCode.FailedPrecondition,
+                    "Departure requires an In Transit shipment at the selected center"));
+            }
+            shipment.CurrentCenterId = null;
+        }
+
+        shipment.History.Add(new StatusHistory
+        {
+            Status = shipment.Status,
+            EventType = request.MovementType,
+            CenterId = center.Id,
+            Timestamp = DateTime.UtcNow
+        });
+
+        await database.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return ToResponse(shipment);
+    }
+
     public override async Task<ShipmentResponse> UpdateShipmentStatus(
         UpdateShipmentStatusRequest request,
         ServerCallContext context)
     {
-        Shipment? shipment = await database.Shipments
-            .Include(item => item.History)
-            .FirstOrDefaultAsync(
-                item => item.TrackingNumber == request.TrackingNumber,
-                context.CancellationToken);
-
-        if (shipment is null)
-        {
-            throw new RpcException(new Status(
-                StatusCode.NotFound,
-                "Shipment not found"));
-        }
+        var token = context.CancellationToken;
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        var shipment = await LoadShipmentForUpdate(request.TrackingNumber, token);
 
         if (!IsValidStatus(request.Status))
         {
@@ -187,19 +251,30 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
 
         shipment.Status = request.Status;
 
-        var entry = new StatusHistory
+        shipment.History.Add(new StatusHistory
         {
-            ShipmentId = shipment.Id,
             Status = shipment.Status,
             Timestamp = DateTime.UtcNow
-        };
-        shipment.History.Add(entry);
-        database.StatusHistories.Add(entry);
+        });
 
-        // Save the status and its history entry together
-        await database.SaveChangesAsync(context.CancellationToken);
-
+        await database.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
         return ToResponse(shipment);
+    }
+
+    private async Task<Shipment> LoadShipmentForUpdate(string trackingNumber, CancellationToken token)
+    {
+        var shipment = await database.Shipments
+            .FromSql($"""SELECT * FROM "Shipments" WHERE "TrackingNumber" = {trackingNumber} FOR UPDATE""")
+            .SingleOrDefaultAsync(token);
+        if (shipment is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Shipment not found"));
+        }
+
+        // Read history after taking the lock so it includes the previous writer's entry
+        await database.Entry(shipment).Collection(s => s.History).LoadAsync(token);
+        return shipment;
     }
 
     private static bool IsValidStatus(string status) =>
@@ -256,6 +331,11 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
             ParcelDescription = shipment.ParcelDescription ?? ""
         };
 
+        if (shipment.CurrentCenterId.HasValue)
+        {
+            response.CurrentCenterId = shipment.CurrentCenterId.Value;
+        }
+
         if (shipment.CustomerId.HasValue)
         {
             response.CustomerId = shipment.CustomerId.Value;
@@ -309,11 +389,17 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
             .OrderBy(h => h.Timestamp)
             .ThenBy(h => h.Id))
         {
-            response.History.Add(new StatusHistoryEntry
+            var historyEntry = new StatusHistoryEntry
             {
                 Status = entry.Status,
+                EventType = entry.EventType,
                 Timestamp = entry.Timestamp.ToUniversalTime().ToString("O")
-            });
+            };
+            if (entry.CenterId.HasValue)
+            {
+                historyEntry.CenterId = entry.CenterId.Value;
+            }
+            response.History.Add(historyEntry);
         }
 
         return response;

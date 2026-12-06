@@ -6,6 +6,7 @@ namespace ParcelDeliveryTracking.DataServer.Data;
 public class AppDbContext : DbContext {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
+    public DbSet<DistributionCenter> DistributionCenters { get; set; }
     public DbSet<Shipment> Shipments { get; set; }
     public DbSet<StatusHistory> StatusHistories { get; set; }
     public DbSet<User> Users { get; set; }
@@ -29,6 +30,27 @@ public class AppDbContext : DbContext {
             .WithOne()
             .HasForeignKey(h => h.ShipmentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        var centers = modelBuilder.Entity<DistributionCenter>();
+        centers.HasIndex(c => c.Name).IsUnique();
+        centers.Property(c => c.Id).HasIdentityOptions(startValue: 5);
+        centers.HasData(
+            new DistributionCenter { Id = 1, Name = "Horsens Hub", IsActive = true },
+            new DistributionCenter { Id = 2, Name = "Aarhus", IsActive = true },
+            new DistributionCenter { Id = 3, Name = "Copenhagen", IsActive = true },
+            new DistributionCenter { Id = 4, Name = "Odense", IsActive = true }
+        );
+
+        modelBuilder.Entity<Shipment>()
+            .HasOne<DistributionCenter>().WithMany()
+            .HasForeignKey(s => s.CurrentCenterId).OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StatusHistory>()
+            .HasOne<DistributionCenter>().WithMany()
+            .HasForeignKey(h => h.CenterId).OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<StatusHistory>()
+            .Property(h => h.EventType).HasDefaultValue("Status Update");
 
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)

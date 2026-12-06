@@ -26,6 +26,7 @@ public record ShipmentResponse(
         Double lengthCm,
         Double widthCm,
         Double heightCm,
+        Integer currentCenterId,
         @Schema(description = "Chronologically ordered status history from oldest to latest",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         List<StatusHistoryEntryDto> history) {

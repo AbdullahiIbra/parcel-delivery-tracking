@@ -38,9 +38,10 @@ class ShipmentServiceImplTest {
                 30.0,
                 20.0,
                 15.0,
+                null,
                 List.of(
-                        new StatusHistoryEntryDto("Registered", "2026-12-04T10:00:00Z"),
-                        new StatusHistoryEntryDto("In Transit", "2026-12-04T12:00:00Z")
+                        new StatusHistoryEntryDto("Registered", "2026-12-04T10:00:00Z", "Status Update", null),
+                        new StatusHistoryEntryDto("In Transit", "2026-12-04T12:00:00Z", "Status Update", null)
                 )
         );
     }
