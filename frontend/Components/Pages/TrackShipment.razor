@@ -3,6 +3,7 @@
 @page "/track-shipment/{TrackingNumber}"
 @using ParcelDeliveryTracking.Frontend.DTOs
 @using ParcelDeliveryTracking.Frontend.Services
+@using System.Text.RegularExpressions
 @inject IShipmentService ShipmentService
 
 <PageTitle>Track shipment</PageTitle>
@@ -74,7 +75,7 @@
             {
                 <tr>
                     <td>@entry.Status</td>
-                    <td>@entry.Timestamp.ToLocalTime().ToString("dd-MM-yyyy HH;mm")</td>
+                    <td>@entry.Timestamp.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</td>
                 </tr>
             }
             </tbody>
@@ -112,10 +113,17 @@
             return;
         }
 
+        string number = trackingNumber.Trim().ToLowerInvariant();
+        //real tracking numbers are always 32 character or 0-9 and a-f (shipment.proto)
+        //checking first stops input like "my" from reaching other endpoints
+        if (!Regex.IsMatch(number, "^[0-9a-f]{32}$"))
+        {
+            errorMessage = "Please enter a valid tracking number (32 characters, digits 0-9 and letters a-f).";
+            return;
+        }
         try
         {
-            shipment = await ShipmentService.GetShipmentAsync(
-                trackingNumber.Trim());
+            shipment = await ShipmentService.GetShipmentAsync(number);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is not null)
         {
