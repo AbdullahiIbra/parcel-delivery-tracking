@@ -90,6 +90,27 @@ class AuthAndAuthorizationIntegrationTest {
                         response.onNext(toProto(user));
                         response.onCompleted();
                     }
+
+                    @Override
+                    public void findActiveCustomerByEmail(
+                        account.CustomerLookupRequest request,
+                        StreamObserver<AccountResponse> response) {
+
+                        String email = request.getEmail().trim().toLowerCase();
+
+                        if (!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
+                            response.onError(Status.INVALID_ARGUMENT.asRuntimeException());
+                            return;}
+
+                        FakeUser user = USERS_BY_EMAIL.get(email);
+
+                        if (user == null || !user.active() || !user.role().equals("Customer")) {
+                            response.onError(Status.NOT_FOUND.asRuntimeException());
+                            return;}
+
+                        response.onNext(toProto(user));
+                        response.onCompleted();
+                    }
                 })
                 .addService(new SessionServiceGrpc.SessionServiceImplBase() {
                     @Override
@@ -275,6 +296,8 @@ class AuthAndAuthorizationIntegrationTest {
             assertProblem(client.send(forgedShipmentCreate, HttpResponse.BodyHandlers.ofString()), 403);
 
             // Role mismatch matrix
+            assertProblem(send(client, "GET", "/api/customers/lookup?email=customer@example.com",
+                "Bearer " + customerToken, null), 403);
             assertProblem(send(client, "PATCH", "/api/shipments/abc/status", "Bearer " + customerToken,
                     "{\"status\":\"In Transit\"}"), 403);
             assertProblem(send(client, "DELETE", "/api/admin/users/1/sessions", "Bearer " + customerToken, null), 403);
@@ -297,6 +320,31 @@ class AuthAndAuthorizationIntegrationTest {
             assertEquals(204, revoke.statusCode(), revoke.body());
             assertProblem(send(client, "GET", "/api/auth/me", "Bearer " + customerToken, null), 401);
         }
+    }
+
+    @Test
+    void customerLookupReturns200404And400() throws Exception {
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            String token = loginAndGetToken(client, "employee@example.com", "emp-pass");
+            String auth = "Bearer " + token;
+
+            // 200 - Active customer found
+            HttpResponse<String> found = send(client, "GET",
+                "/api/customers/lookup?email=customer@example.com", auth, null);
+
+            assertEquals(200, found.statusCode(), found.body());
+            JsonNode customer = mapper.readTree(found.body());
+            assertEquals(1, customer.get("id").asInt());
+            assertEquals("Demo Customer", customer.get("fullName").asString());
+            assertEquals("customer@example.com", customer.get("email").asString());
+
+            // 404 - Customer not found
+            assertProblem(send(client, "GET",
+                "/api/customers/lookup?email=unknown@example.com", auth, null), 404);
+
+            // 400 - Invalid email
+            assertProblem(send(client, "GET",
+                "/api/customers/lookup?email=invalid-email", auth, null), 400);}
     }
 
     @Test

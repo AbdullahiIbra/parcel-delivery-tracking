@@ -59,6 +59,32 @@ public class AccountGrpcService(AppDbContext database, PasswordHasher<string> ha
         return ToResponse(user);
     }
 
+    // S04-T02: Find an active customer by email
+    public override async Task<AccountResponse> FindActiveCustomerByEmail(
+        CustomerLookupRequest request, ServerCallContext context) {
+        string email = request.Email.Trim().ToLowerInvariant();
+
+        if (email.Length > 255 || email.Contains('\0') ||
+            !Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")) {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument, "Invalid email"));
+        }
+
+        User? customer = await database.Users.AsNoTracking()
+            .SingleOrDefaultAsync(
+                u => u.Email == email &&
+                     u.Role == "Customer" &&
+                     u.AccountStatus == "Active",
+                context.CancellationToken);
+
+        if (customer is null) {
+            throw new RpcException(new Status(
+                StatusCode.NotFound, "Customer not found"));
+        }
+
+        return ToResponse(customer);
+    }
+
     private static string ValidateCredentials(string email, string password)
     {
         email = email.Trim().ToLowerInvariant();
