@@ -132,8 +132,16 @@ public class ShipmentController {
 
     @PostMapping("/{trackingNumber}/movements")
     @RequireRoles(Role.EMPLOYEE)
-    @Operation(summary = "Record a shipment arrival or departure")
-    @ApiResponse(responseCode = "409", description = "Shipment status or current center prevents this movement")
+    @Operation(summary = "Record a shipment arrival or departure",
+            description = "Required role: Employee. Calls gRPC RecordMovement")
+    @ApiResponse(responseCode = "200", description = "Updated shipment with its current center and movement history",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ShipmentResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Invalid input or an unknown or inactive center",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Shipment not found",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "The shipment's status or current center does not allow this movement",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
     public ShipmentResponse recordMovement(@PathVariable String trackingNumber,
                                            @Valid @RequestBody RecordMovementRequest input) {
         return service.recordMovement(trackingNumber, input);

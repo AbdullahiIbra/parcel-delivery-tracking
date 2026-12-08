@@ -23,7 +23,14 @@ service ShipmentService {
   // Employee lookup: returns shipments (newest first) with optional text and status filters.
   rpc SearchShipments (SearchShipmentsRequest) returns (ShipmentListResponse);
 
+  // Returns active centers in ID order
   rpc ListActiveCenters (ListActiveCentersRequest) returns (CenterListResponse);
+
+  // C# locks the shipment before checking its status and current center
+  // INVALID_ARGUMENT: invalid input or an unknown or inactive center
+  // NOT_FOUND: the shipment does not exist
+  // FAILED_PRECONDITION: the status does not allow the move, the shipment is already
+  // at a center on arrival, or it is not at the selected center on departure
   rpc RecordMovement (RecordMovementRequest) returns (ShipmentResponse);
 
   // C# looks up first: NOT_FOUND precedes INVALID_ARGUMENT for an unknown status.
