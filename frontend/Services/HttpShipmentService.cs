@@ -43,6 +43,22 @@ public class HttpShipmentService : IShipmentService
         return await ReadShipmentAsync(response);
     }
 
+    public async Task<List<ShipmentDto>> GetMyShipmentsAsync()
+    {
+        //Java reads the customer from the session token, so we never send customerId ourselves
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/shipments/my",
+            requiresAuthentication: true);
+        
+        //same error handling as the other calls (401, 403, 502)
+        CheckResponse(response); //already maps to 404 (from yousufs review = "Shipment not found or unavailable")
+        
+        //an empty JSON array [] becomes empty list, not null
+        return await response.Content.ReadFromJsonAsync<List<ShipmentDto>>()
+               ?? new List<ShipmentDto>();
+    }
+
     public async Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request)
