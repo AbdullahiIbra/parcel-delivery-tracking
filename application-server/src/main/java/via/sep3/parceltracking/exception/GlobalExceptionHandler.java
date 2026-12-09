@@ -50,6 +50,8 @@ public class GlobalExceptionHandler {
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.UNAUTHORIZED,
                     "Invalid email or password");
+            case FAILED_PRECONDITION ->
+                ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getStatus().getDescription());
             case ALREADY_EXISTS ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.CONFLICT,
