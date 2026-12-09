@@ -60,55 +60,6 @@ public class HttpShipmentService : IShipmentService
         return shipments ?? new List<ShipmentDto>();
     }
 
-    public async Task<List<ShipmentDto>> SearchShipmentsAsync(
-        string? query = null,
-        string? status = null)
-    {
-        List<string> queryParts = new();
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            queryParts.Add($"query={Uri.EscapeDataString(query.Trim())}");
-        }
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            queryParts.Add($"status={Uri.EscapeDataString(status.Trim())}");
-        }
-
-        string path = queryParts.Count == 0
-            ? "api/shipments"
-            : $"api/shipments?{string.Join("&", queryParts)}";
-
-        using HttpResponseMessage response = await apiClient.SendAsync(
-            HttpMethod.Get,
-            path,
-            requiresAuthentication: true);
-
-        await CheckResponseAsync(response);
-
-        List<ShipmentDto>? shipments =
-            await response.Content.ReadFromJsonAsync<List<ShipmentDto>>();
-
-        return shipments ?? new List<ShipmentDto>();
-    }
-
-    public async Task<List<StatusHistoryEntryDto>> GetShipmentHistoryAsync(
-        string trackingNumber)
-    {
-        string number = Uri.EscapeDataString(trackingNumber.Trim());
-
-        using HttpResponseMessage response = await apiClient.SendAsync(
-            HttpMethod.Get,
-            $"api/shipments/{number}/history",
-            requiresAuthentication: true);
-
-        await CheckResponseAsync(response);
-
-        List<StatusHistoryEntryDto>? history =
-            await response.Content.ReadFromJsonAsync<List<StatusHistoryEntryDto>>();
-
-        return history ?? new List<StatusHistoryEntryDto>();
-    }
-
     public async Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request)
@@ -122,6 +73,46 @@ public class HttpShipmentService : IShipmentService
             requiresAuthentication: true);
 
         await CheckResponseAsync(response);
+    }
+
+    public async Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(string email)
+    {
+        string encodedEmail = Uri.EscapeDataString(email.Trim());
+
+        try
+        {
+            using HttpResponseMessage response = await apiClient.SendAsync(
+                HttpMethod.Get,
+                $"api/customers/lookup?email={encodedEmail}",
+                requiresAuthentication: true);
+
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                CustomerLookupDto? customer =
+                    await response.Content.ReadFromJsonAsync<CustomerLookupDto>();
+
+                if (customer is null || customer.Id <= 0)
+                {
+                    return ApiResult<CustomerLookupDto>.Failure(502);
+                }
+
+                return ApiResult<CustomerLookupDto>.Success(customer, 200);
+            }
+
+            return ApiResult<CustomerLookupDto>.Failure((int)response.StatusCode);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult<CustomerLookupDto>.Failure(0);
+        }
+        catch (OperationCanceledException)
+        {
+            return ApiResult<CustomerLookupDto>.Failure(0);
+        }
+        catch (JsonException)
+        {
+            return ApiResult<CustomerLookupDto>.Failure(502);
+        }
     }
 
     public async Task<List<DistributionCenterDto>> ListActiveCentersAsync()
