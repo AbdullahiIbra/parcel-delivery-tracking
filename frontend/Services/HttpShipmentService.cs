@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ParcelDeliveryTracking.Frontend.DTOs;
 
 namespace ParcelDeliveryTracking.Frontend.Services;
@@ -22,7 +24,7 @@ public class HttpShipmentService : IShipmentService
             request,
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
 
         return await ReadShipmentAsync(response);
     }
@@ -38,7 +40,7 @@ public class HttpShipmentService : IShipmentService
             $"api/shipments/{number}",
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
 
         return await ReadShipmentAsync(response);
     }
@@ -55,7 +57,39 @@ public class HttpShipmentService : IShipmentService
             request,
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
+    }
+
+    public async Task<List<DistributionCenterDto>> ListActiveCentersAsync()
+    {
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/distribution-centers",
+            requiresAuthentication: true);
+
+        await CheckResponseAsync(response);
+
+        List<DistributionCenterDto>? centers =
+            await response.Content.ReadFromJsonAsync<List<DistributionCenterDto>>();
+
+        return centers ?? new List<DistributionCenterDto>();
+    }
+
+    public async Task<ShipmentDto> RecordMovementAsync(
+        string trackingNumber,
+        RecordMovementRequest request)
+    {
+        string number = Uri.EscapeDataString(trackingNumber.Trim());
+
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Post,
+            $"api/shipments/{number}/movements",
+            request,
+            requiresAuthentication: true);
+
+        await CheckResponseAsync(response);
+
+        return await ReadShipmentAsync(response);
     }
 
     private static async Task<ShipmentDto> ReadShipmentAsync(
@@ -70,12 +104,14 @@ public class HttpShipmentService : IShipmentService
                 "The server returned an empty shipment response.");
     }
 
-    private static void CheckResponse(HttpResponseMessage response)
+    private static async Task CheckResponseAsync(HttpResponseMessage response)
     {
         if (response.IsSuccessStatusCode)
         {
             return;
         }
+
+        string? detail = await TryReadProblemDetailAsync(response);
 
         // Show understandable messages instead of raw backend errors.
         string message = response.StatusCode switch
@@ -87,25 +123,50 @@ public class HttpShipmentService : IShipmentService
                 "You do not have permission to perform this action.",
 
             HttpStatusCode.NotFound =>
-                "Shipment not found or unavailable.",
+                detail ?? "Shipment not found or unavailable.",
 
             HttpStatusCode.BadRequest =>
-                "Please check the information you entered.",
+                detail ?? "Please check the information you entered.",
 
             HttpStatusCode.Conflict =>
-                "The action conflicts with the current saved data.",
+                detail ?? "The action conflicts with the current saved data.",
 
             HttpStatusCode.BadGateway
                 or HttpStatusCode.ServiceUnavailable
                 or HttpStatusCode.GatewayTimeout =>
                 "The service is temporarily unavailable. Please try again later.",
 
-            _ => "The request could not be completed."
+            _ => detail ?? "The request could not be completed."
         };
 
         throw new HttpRequestException(
             message,
             null,
             response.StatusCode);
+    }
+
+    private static async Task<string?> TryReadProblemDetailAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            using JsonDocument doc = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync());
+
+            if (doc.RootElement.TryGetProperty("detail", out JsonElement detailElement) &&
+                detailElement.ValueKind == JsonValueKind.String)
+            {
+                string? detail = detailElement.GetString();
+                if (!string.IsNullOrWhiteSpace(detail))
+                {
+                    return detail;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back to standard status message when body is not ProblemDetail JSON.
+        }
+
+        return null;
     }
 }

@@ -1,0 +1,249 @@
+@page "/record-movement"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+<PageTitle>Record arrival or departure</PageTitle>
+
+<h1>Record arrival or departure</h1>
+
+@if (!string.IsNullOrWhiteSpace(centersErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @centersErrorMessage
+    </div>
+}
+
+<div class="mb-3">
+    <label for="movement-tracking-number" class="form-label">
+        Tracking number
+    </label>
+    <div class="input-group">
+        <input id="movement-tracking-number"
+               class="form-control"
+               @bind="trackingNumber"
+               @bind:event="oninput"
+               placeholder="Enter tracking number" />
+        <button type="button"
+                class="btn btn-outline-secondary"
+                @onclick="LookupShipmentAsync"
+                disabled="@isLoadingShipment">
+            @(isLoadingShipment ? "Loading..." : "Load shipment")
+        </button>
+    </div>
+</div>
+
+@if (shipment != null)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h2 class="h5 card-title">Shipment overview</h2>
+            <p class="mb-1"><strong>Tracking number:</strong> @shipment.TrackingNumber</p>
+            <p class="mb-1"><strong>Status:</strong> @shipment.Status</p>
+            <p class="mb-1"><strong>Sender:</strong> @shipment.Sender</p>
+            <p class="mb-1"><strong>Recipient:</strong> @shipment.Recipient</p>
+            <p class="mb-0">
+                <strong>Current location:</strong> @FormatCenterLocation(shipment.CurrentCenterId)
+            </p>
+        </div>
+    </div>
+}
+
+<div class="mb-3">
+    <label for="movement-type" class="form-label">Movement type</label>
+    <select id="movement-type"
+            class="form-select"
+            @bind="request.MovementType">
+        <option value="Arrival">Arrival</option>
+        <option value="Departure">Departure</option>
+    </select>
+</div>
+
+<div class="mb-3">
+    <label for="distribution-center" class="form-label">Distribution center</label>
+    <select id="distribution-center"
+            class="form-select"
+            @bind="request.CenterId"
+            disabled="@(centers.Count == 0)">
+        @if (centers.Count == 0)
+        {
+            <option value="0">No active distribution centers available</option>
+        }
+        else
+        {
+            @foreach (DistributionCenterDto center in centers)
+            {
+                <option value="@center.Id">@center.Name</option>
+            }
+        }
+    </select>
+</div>
+
+<button type="button"
+        class="btn btn-primary"
+        @onclick="SubmitMovementAsync"
+        disabled="@(isSubmitting || centers.Count == 0)">
+    @(isSubmitting ? "Recording..." : "Record movement")
+</button>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success mt-3" role="alert">
+        @successMessage
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger mt-3" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (shipment is { History.Count: > 0 })
+{
+    <div class="mt-4">
+        <h2 class="h5">History</h2>
+        <ul class="list-group">
+            @foreach (StatusHistoryEntryDto entry in shipment.History)
+            {
+                <li class="list-group-item">
+                    <strong>@entry.EventType</strong> &mdash; @entry.Status
+                    @if (entry.CenterId.HasValue)
+                    {
+                        <span> (@FormatCenterLocation(entry.CenterId.Value))</span>
+                    }
+                    <div class="text-muted small">@entry.Timestamp</div>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    private string trackingNumber = "";
+    private string successMessage = "";
+    private string errorMessage = "";
+    private string centersErrorMessage = "";
+
+    private bool isLoadingShipment;
+    private bool isSubmitting;
+
+    private ShipmentDto? shipment;
+    private List<DistributionCenterDto> centers = new();
+    private Dictionary<int, string> centerNamesById = new();
+
+    private RecordMovementRequest request = new()
+    {
+        MovementType = "Arrival",
+        CenterId = 0
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadActiveCentersAsync();
+    }
+
+    private async Task LoadActiveCentersAsync()
+    {
+        centersErrorMessage = "";
+
+        try
+        {
+            List<DistributionCenterDto> loaded = await ShipmentService.ListActiveCentersAsync();
+            centers = loaded;
+            centerNamesById = loaded.ToDictionary(c => c.Id, c => c.Name);
+
+            if (centers.Count > 0 && !centerNamesById.ContainsKey(request.CenterId))
+            {
+                request.CenterId = centers[0].Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            centers = new List<DistributionCenterDto>();
+            centerNamesById.Clear();
+            request.CenterId = 0;
+            centersErrorMessage = "Could not load active distribution centers: " + ex.Message;
+        }
+    }
+
+    private async Task LookupShipmentAsync()
+    {
+        successMessage = "";
+        errorMessage = "";
+        shipment = null;
+
+        if (string.IsNullOrWhiteSpace(trackingNumber))
+        {
+            errorMessage = "Please enter a tracking number.";
+            return;
+        }
+
+        isLoadingShipment = true;
+        try
+        {
+            shipment = await ShipmentService.GetShipmentAsync(trackingNumber.Trim());
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Could not load shipment: " + ex.Message;
+        }
+        finally
+        {
+            isLoadingShipment = false;
+        }
+    }
+
+    private async Task SubmitMovementAsync()
+    {
+        successMessage = "";
+        errorMessage = "";
+
+        string trimmedTracking = trackingNumber.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedTracking))
+        {
+            errorMessage = "Please enter a tracking number.";
+            return;
+        }
+
+        if (request.MovementType is not ("Arrival" or "Departure"))
+        {
+            errorMessage = "Please select Arrival or Departure.";
+            return;
+        }
+
+        if (request.CenterId <= 0)
+        {
+            errorMessage = "Please select an active distribution center.";
+            return;
+        }
+
+        isSubmitting = true;
+        try
+        {
+            shipment = await ShipmentService.RecordMovementAsync(trimmedTracking, request);
+            successMessage = $"{request.MovementType} recorded for {shipment.TrackingNumber} at {FormatCenterLocation(request.CenterId)}.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Could not record movement: " + ex.Message;
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private string FormatCenterLocation(int? centerId)
+    {
+        if (!centerId.HasValue)
+        {
+            return "In transit / not at a center";
+        }
+
+        return centerNamesById.TryGetValue(centerId.Value, out string? name)
+            ? $"{name} (#{centerId.Value})"
+            : $"Center #{centerId.Value}";
+    }
+}

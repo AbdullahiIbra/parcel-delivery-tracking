@@ -11,4 +11,10 @@ public interface IShipmentService
     Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request);
+
+    Task<List<DistributionCenterDto>> ListActiveCentersAsync();
+
+    Task<ShipmentDto> RecordMovementAsync(
+        string trackingNumber,
+        RecordMovementRequest request);
 }
