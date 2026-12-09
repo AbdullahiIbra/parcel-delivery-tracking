@@ -1,0 +1,26 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: parcel-rabbitmq
+    ports:
+      # Messaging connection for Java and C#.
+      - "127.0.0.1:5673:5672"
+      # RabbitMQ browser dashboard.
+      - "127.0.0.1:18080:15672"
+    environment:
+      # Local development credentials only.
+      RABBITMQ_DEFAULT_USER: parcel_dev
+      RABBITMQ_DEFAULT_PASS: parcel_dev_local
+    volumes:
+      # Keep broker data when the container is recreated.
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  rabbitmq_data:
