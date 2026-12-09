@@ -47,6 +47,7 @@ public class HttpShipmentService : IShipmentService
 
     public async Task<List<ShipmentDto>> GetMyShipmentsAsync()
     {
+        // Java reads the customer from the session token, so we never send customerId ourselves.
         using HttpResponseMessage response = await apiClient.SendAsync(
             HttpMethod.Get,
             "api/shipments/my",
@@ -54,10 +55,9 @@ public class HttpShipmentService : IShipmentService
 
         await CheckResponseAsync(response);
 
-        List<ShipmentDto>? shipments =
-            await response.Content.ReadFromJsonAsync<List<ShipmentDto>>();
-
-        return shipments ?? new List<ShipmentDto>();
+        // An empty JSON array [] becomes an empty list, not null.
+        return await response.Content.ReadFromJsonAsync<List<ShipmentDto>>()
+               ?? new List<ShipmentDto>();
     }
 
     public async Task UpdateShipmentStatusAsync(
@@ -75,42 +75,60 @@ public class HttpShipmentService : IShipmentService
         await CheckResponseAsync(response);
     }
 
-    public async Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(string email)
+    public async Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(
+        string email)
     {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return ApiResult<CustomerLookupDto>.Failure(400);
+        }
+
+        // Encode the email safely as a query-string value.
         string encodedEmail = Uri.EscapeDataString(email.Trim());
 
         try
         {
+            // Attach the employee's session token.
+            // Java must independently check the Employee role.
             using HttpResponseMessage response = await apiClient.SendAsync(
                 HttpMethod.Get,
                 $"api/customers/lookup?email={encodedEmail}",
                 requiresAuthentication: true);
 
-            if (response.StatusCode == HttpStatusCode.OK)
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                CustomerLookupDto? customer =
-                    await response.Content.ReadFromJsonAsync<CustomerLookupDto>();
-
-                if (customer is null || customer.Id <= 0)
-                {
-                    return ApiResult<CustomerLookupDto>.Failure(502);
-                }
-
-                return ApiResult<CustomerLookupDto>.Success(customer, 200);
+                // The page will display the appropriate error message.
+                return ApiResult<CustomerLookupDto>.Failure(
+                    (int)response.StatusCode);
             }
 
-            return ApiResult<CustomerLookupDto>.Failure((int)response.StatusCode);
+            CustomerLookupDto? customer =
+                await response.Content.ReadFromJsonAsync<CustomerLookupDto>();
+
+            // Reject incomplete responses before allowing customer selection.
+            if (customer is null ||
+                customer.Id <= 0 ||
+                string.IsNullOrWhiteSpace(customer.FullName) ||
+                string.IsNullOrWhiteSpace(customer.Email))
+            {
+                return ApiResult<CustomerLookupDto>.Failure(502);
+            }
+
+            return ApiResult<CustomerLookupDto>.Success(customer, 200);
         }
         catch (HttpRequestException)
         {
+            // Java could not be reached or its response could not be read.
             return ApiResult<CustomerLookupDto>.Failure(0);
         }
         catch (OperationCanceledException)
         {
+            // The lookup timed out.
             return ApiResult<CustomerLookupDto>.Failure(0);
         }
-        catch (JsonException)
+        catch (System.Text.Json.JsonException)
         {
+            // The response did not match the agreed JSON format.
             return ApiResult<CustomerLookupDto>.Failure(502);
         }
     }
