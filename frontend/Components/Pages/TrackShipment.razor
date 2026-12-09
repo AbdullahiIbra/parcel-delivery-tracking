@@ -75,7 +75,7 @@
             {
                 <tr>
                     <td>@entry.Status</td>
-                    <td>@entry.Timestamp.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</td>
+                    <td>@FormatHistoryTimestamp(entry.Timestamp)</td>
                 </tr>
             }
             </tbody>
@@ -156,5 +156,18 @@
         };
         //skip empty parts and join the rest with commas
         return string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
+    private static string FormatHistoryTimestamp(string rawTimestamp)
+    {
+        if (DateTimeOffset.TryParse(
+                rawTimestamp,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsed))
+        {
+            return parsed.ToLocalTime().ToString("dd-MM-yyyy HH:mm");
+        }
+
+        return rawTimestamp;
     }
 }
