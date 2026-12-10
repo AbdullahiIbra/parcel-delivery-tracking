@@ -4,5 +4,6 @@ namespace ParcelDeliveryTracking.Frontend.DTOs;
 public class StatusHistoryEntryDto
 {
     public string Status { get; set; } = "";
+    public string EventType { get; set; } = "";
     public DateTime Timestamp { get; set; } //sent as UTC, convert with ToLocalTime() for display
 }

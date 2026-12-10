@@ -242,12 +242,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         await using var transaction = await database.Database.BeginTransactionAsync(token);
         var shipment = await LoadShipmentForUpdate(request.TrackingNumber, token);
 
-        if (!IsValidStatus(request.Status))
-        {
-            throw new RpcException(new Status(
-                StatusCode.InvalidArgument,
-                "Unknown shipment status"));
-        }
+        ValidateStatusTransition(shipment, request.Status);
 
         shipment.Status = request.Status;
 
@@ -260,6 +255,50 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         await database.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         return ToResponse(shipment);
+    }
+
+    public static void ValidateStatusTransition(Shipment shipment, string status)
+    {
+        if (!IsValidStatus(status))
+        {
+            throw new RpcException(new Status(
+                StatusCode.InvalidArgument,
+                "Unknown shipment status"));
+        }
+
+        bool validTransition = (shipment.Status, status) switch
+        {
+            ("Registered", "In Transit") => true,
+            ("In Transit", "Out for Delivery") => true,
+            ("Out for Delivery", "Delivered") => true,
+            _ => false
+        };
+
+        if (!validTransition)
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "Invalid shipment status transition"));
+        }
+
+        if (shipment.Status == "Registered" &&
+            status == "In Transit" &&
+            shipment.CurrentCenterId is null)
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "First arrival at a distribution center is required"));
+        }
+
+        if (shipment.Status == "In Transit" &&
+            status == "Out for Delivery" &&
+            (shipment.CurrentCenterId.HasValue ||
+             !shipment.History.Any(entry => entry.EventType == "Departure")))
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "Departure from a distribution center is required"));
+        }
     }
 
     private async Task<Shipment> LoadShipmentForUpdate(string trackingNumber, CancellationToken token)

@@ -67,6 +67,7 @@
             <thead>
             <tr>
                 <th>Status</th>
+                <th>Event</th>
                 <th>Time</th>
             </tr>
             </thead>
@@ -75,6 +76,7 @@
             {
                 <tr>
                     <td>@entry.Status</td>
+                    <td>@entry.EventType</td>
                     <td>@entry.Timestamp.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</td>
                 </tr>
             }
