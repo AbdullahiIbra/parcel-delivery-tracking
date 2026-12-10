@@ -14,6 +14,8 @@ import shipment.ShipmentListResponse;
 import shipment.ShipmentServiceGrpc;
 import via.sep3.parceltracking.dto.ContactDetailsDto;
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
+import via.sep3.parceltracking.dto.DistributionCenterDto;
+import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.exception.ShipmentNotFoundException;
@@ -121,6 +123,27 @@ public class GrpcShipmentDataClient {
         }
     }
 
+    public List<DistributionCenterDto> listActiveCenters() {
+        return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .listActiveCenters(shipment.ListActiveCentersRequest.getDefaultInstance())
+                .getCentersList().stream()
+                .map(center -> new DistributionCenterDto(center.getId(), center.getName()))
+                .toList();
+    }
+
+    public ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request) {
+        try {
+            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                    .recordMovement(shipment.RecordMovementRequest.newBuilder()
+                            .setTrackingNumber(trackingNumber)
+                            .setMovementType(request.movementType())
+                            .setCenterId(request.centerId())
+                            .build()));
+        } catch (StatusRuntimeException exception) {
+            throw translateError(exception, trackingNumber);
+        }
+    }
+
     public ShipmentResponse updateShipmentStatus(String trackingNumber, String status) {
         try {
             return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
@@ -135,7 +158,9 @@ public class GrpcShipmentDataClient {
 
     private ShipmentResponse convert(shipment.ShipmentResponse response) {
         List<StatusHistoryEntryDto> history = response.getHistoryList().stream()
-                .map(entry -> new StatusHistoryEntryDto(entry.getStatus(), entry.getTimestamp()))
+                .map(entry -> new StatusHistoryEntryDto(entry.getStatus(), entry.getTimestamp(),
+                        entry.getEventType().isEmpty() ? "Status Update" : entry.getEventType(),
+                        entry.hasCenterId() ? entry.getCenterId() : null))
                 .toList();
 
         return new ShipmentResponse(
@@ -152,6 +177,7 @@ public class GrpcShipmentDataClient {
                 response.hasLengthCm() ? response.getLengthCm() : null,
                 response.hasWidthCm() ? response.getWidthCm() : null,
                 response.hasHeightCm() ? response.getHeightCm() : null,
+                response.hasCurrentCenterId() ? response.getCurrentCenterId() : null,
                 history
         );
     }

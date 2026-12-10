@@ -7,7 +7,7 @@ package shipment;
 
 // Internal data-server service; Java enforces authentication, roles and ownership.
 // Java uses a 5 second deadline per call with no automatic retries.
-// INVALID_ARGUMENT -> REST 400, NOT_FOUND -> REST 404, other failures -> REST 502.
+// INVALID_ARGUMENT -> REST 400, NOT_FOUND -> REST 404, FAILED_PRECONDITION -> REST 409
 service ShipmentService {
   // C# rejects blank sender or recipient with INVALID_ARGUMENT and trims both.
   // Creates a tracking number, sets status to Registered and saves initial history.
@@ -22,6 +22,16 @@ service ShipmentService {
 
   // Employee lookup: returns shipments (newest first) with optional text and status filters.
   rpc SearchShipments (SearchShipmentsRequest) returns (ShipmentListResponse);
+
+  // Returns active centers in ID order
+  rpc ListActiveCenters (ListActiveCentersRequest) returns (CenterListResponse);
+
+  // C# locks the shipment before checking its status and current center
+  // INVALID_ARGUMENT: invalid input or an unknown or inactive center
+  // NOT_FOUND: the shipment does not exist
+  // FAILED_PRECONDITION: the status does not allow the move, the shipment is already
+  // at a center on arrival, or it is not at the selected center on departure
+  rpc RecordMovement (RecordMovementRequest) returns (ShipmentResponse);
 
   // C# looks up first: NOT_FOUND precedes INVALID_ARGUMENT for an unknown status.
   // Java checks allowed status transitions before calling this RPC.
@@ -66,6 +76,24 @@ message SearchShipmentsRequest {
   string status = 2;
 }
 
+message ListActiveCentersRequest {}
+
+message CenterSummary {
+  int32 id = 1;
+  string name = 2;
+}
+
+message CenterListResponse {
+  repeated CenterSummary centers = 1;
+}
+
+message RecordMovementRequest {
+  string tracking_number = 1;
+  // Arrival or Departure
+  string movement_type = 2;
+  int32 center_id = 3;
+}
+
 message UpdateShipmentStatusRequest {
   string tracking_number = 1;
   // Exactly Registered, In Transit, Out for Delivery or Delivered
@@ -76,6 +104,8 @@ message StatusHistoryEntry {
   string status = 1;
   // UTC timestamp in ISO-8601 format
   string timestamp = 2;
+  string event_type = 3;
+  optional int32 center_id = 4;
 }
 
 // Core fields (1-5) are always populated; optional detail fields are set when stored.
@@ -97,6 +127,7 @@ message ShipmentResponse {
   optional double height_cm = 13;
   // Chronologically ordered status history (oldest -> latest)
   repeated StatusHistoryEntry history = 14;
+  optional int32 current_center_id = 15;
 }
 
 message ShipmentListResponse {

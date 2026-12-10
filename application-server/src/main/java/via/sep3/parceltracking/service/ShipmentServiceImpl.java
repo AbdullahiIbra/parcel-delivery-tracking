@@ -3,6 +3,8 @@ package via.sep3.parceltracking.service;
 import org.springframework.stereotype.Service;
 import via.sep3.parceltracking.client.GrpcShipmentDataClient;
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
+import via.sep3.parceltracking.dto.DistributionCenterDto;
+import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.exception.ForbiddenException;
@@ -71,6 +73,16 @@ public class ShipmentServiceImpl implements ShipmentService {
     @Override
     public List<ShipmentResponse> search(String query, String status) {
         return client.searchShipments(query, status);
+    }
+
+    @Override
+    public List<DistributionCenterDto> listActiveCenters() {
+        return client.listActiveCenters();
+    }
+
+    @Override
+    public ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request) {
+        return client.recordMovement(trackingNumber, request);
     }
 
     @Override
