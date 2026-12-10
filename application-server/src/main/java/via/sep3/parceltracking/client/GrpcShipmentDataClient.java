@@ -127,9 +127,28 @@ public class GrpcShipmentDataClient {
         return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
                 .listActiveCenters(shipment.ListActiveCentersRequest.getDefaultInstance())
                 .getCentersList().stream()
-                .map(center -> new DistributionCenterDto(center.getId(), center.getName()))
+                .map(GrpcShipmentDataClient::convertCenter)
                 .toList();
     }
+
+    //Admin list: all centers, active and inactive
+    //gRPC errors are not caught here & GlobalExceptionHandler turns them into 502 response
+    public List<DistributionCenterDto> listAllCenters()
+    {
+        return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+            .listAllCenters(shipment.ListAllCentersRequest.getDefaultInstance())
+            .getCentersList().stream()
+            .map(GrpcShipmentDataClient::convertCenter)
+            .toList();
+    }
+
+    //Turns one gRPC message (CreateSummary) into DTO the REST API returns
+    //proto field is_active becomes getIsActive()
+    private static DistributionCenterDto convertCenter(shipment.CenterSummary center)
+    {
+        return new DistributionCenterDto(center.getId(), center.getName(), center.getIsActive());
+    }
+
 
     public ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request) {
         try {
