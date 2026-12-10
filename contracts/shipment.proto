@@ -30,6 +30,14 @@ service ShipmentService {
   //java allows only admin to call it
   rpc ListAllCenters (ListAllCentersRequest) returns (CenterListResponse);
   
+  //activates or deactivates one center (admin only)
+  // C# locks the center row, so it waits for movements in progress at that center.
+  // Setting the state the center already has succeeds without changing anything.
+  // INVALID_ARGUMENT: center_id is not positive
+  // NOT_FOUND: the center does not exist
+  // FAILED_PRECONDITION: deactivating while shipments are currently at the center
+  rpc SetCenterActive (SetCenterActiveRequest) returns (CenterSummary);
+  
   // C# locks the shipment before checking its status and current center
   // INVALID_ARGUMENT: invalid input or an unknown or inactive center
   // NOT_FOUND: the shipment does not exist
@@ -84,6 +92,12 @@ message ListActiveCentersRequest {}
 
 //empty request, RPC always returns every center
 message ListAllCentersRequest {}
+
+message SetCenterActiveRequest{
+  int32 center_id = 1;
+  //true = activate, false = deactivate
+  bool is_active = 2;
+}
 
 message CenterSummary {
   int32 id = 1;

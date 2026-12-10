@@ -18,6 +18,7 @@ import via.sep3.parceltracking.dto.DistributionCenterDto;
 import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
+import via.sep3.parceltracking.exception.CenterNotFoundException;
 import via.sep3.parceltracking.exception.ShipmentNotFoundException;
 
 import java.util.List;
@@ -140,6 +141,30 @@ public class GrpcShipmentDataClient {
             .getCentersList().stream()
             .map(GrpcShipmentDataClient::convertCenter)
             .toList();
+    }
+
+    public DistributionCenterDto setCenterActive(int centerId, boolean active) {
+        try {
+            shipment.CenterSummary center = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .setCenterActive(shipment.SetCenterActiveRequest.newBuilder()
+                    .setCenterId(centerId)
+                    .setIsActive(active)
+                    .build());
+            return convertCenter(center);   // same conversion as the lists
+        } catch (StatusRuntimeException exception) {
+            Status.Code code = exception.getStatus().getCode();
+            if (code == Status.Code.NOT_FOUND) {
+                throw new CenterNotFoundException(centerId);   // -> 404 "Distribution center not found"
+            }
+            if (code == Status.Code.INVALID_ARGUMENT) {
+                String description = exception.getStatus().getDescription();
+                throw new IllegalArgumentException(   // -> 400 with C#'s message
+                    description == null || description.isBlank() ? "Invalid request data" : description);
+            }
+            // FAILED_PRECONDITION (parcels still at the centre) and everything else go to
+            // GlobalExceptionHandler: 409 with C#'s message, or 502 for timeouts/unavailable
+            throw exception;
+        }
     }
 
     //Turns one gRPC message (CreateSummary) into DTO the REST API returns

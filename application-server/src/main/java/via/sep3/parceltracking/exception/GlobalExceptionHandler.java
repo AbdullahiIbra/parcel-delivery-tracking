@@ -13,6 +13,10 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleNotFound(ShipmentNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
+    @ExceptionHandler(CenterNotFoundException.class)
+    public ProblemDetail handleCenterNotFound(CenterNotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
 
     @ExceptionHandler(InvalidTransitionException.class)
     public ProblemDetail handleInvalidTransition(InvalidTransitionException exception) {

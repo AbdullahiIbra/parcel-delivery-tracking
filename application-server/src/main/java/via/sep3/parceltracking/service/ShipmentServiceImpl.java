@@ -114,4 +114,11 @@ public class ShipmentServiceImpl implements ShipmentService
             throw new ShipmentNotFoundException(shipment.trackingNumber());
         }
     }
+
+    @Override
+    public DistributionCenterDto setCenterActive(int centerId, boolean active)
+    {
+        //rules live in C#, the controller checks the role is admin
+        return client.setCenterActive(centerId, active);
+    }
 }

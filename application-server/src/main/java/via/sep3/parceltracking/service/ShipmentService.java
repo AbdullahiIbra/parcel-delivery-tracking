@@ -28,4 +28,6 @@ public interface ShipmentService {
     ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request);
 
     ShipmentResponse updateStatus(String trackingNumber, String status);
+
+    DistributionCenterDto setCenterActive(int centerId, boolean active);
 }
