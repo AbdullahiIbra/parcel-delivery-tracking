@@ -10,6 +10,7 @@ import via.sep3.parceltracking.exception.UnauthorizedException;
 import via.sep3.parceltracking.security.CurrentUser;
 import via.sep3.parceltracking.security.Role;
 import via.sep3.parceltracking.service.ShipmentServiceImpl;
+import via.sep3.parceltracking.exception.InvalidTransitionException;
 
 import java.util.List;
 
@@ -110,5 +111,19 @@ class ShipmentServiceImplTest {
 
         assertEquals(List.of(match), service.search("Nordic", "In Transit"));
         verify(client).searchShipments("Nordic", "In Transit");
+    }
+
+    @Test
+    void rejectsInvalidStatusTransition() {
+        GrpcShipmentDataClient client = mock(GrpcShipmentDataClient.class);
+
+        when(client.getShipment("tn-1"))
+            .thenReturn(sampleShipment("tn-1", 10));
+
+        ShipmentServiceImpl service = new ShipmentServiceImpl(client);
+
+        assertThrows(InvalidTransitionException.class,
+            () -> service.updateStatus("tn-1", "Delivered"));
+        verify(client, never()).updateShipmentStatus(anyString(), anyString());
     }
 }
