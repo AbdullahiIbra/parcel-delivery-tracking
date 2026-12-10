@@ -148,6 +148,24 @@ public class HttpShipmentService : IShipmentService
         return centers ?? new List<DistributionCenterDto>();
     }
 
+    public async Task<List<DistributionCenterDto>> ListAllCentersAsync()
+    {
+        //javas @RequiredRole (admin) decides access, not the frontend
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/admin/distribution-centers",
+            requiresAuthentication: true);
+        
+        //401, 403, 502
+        await CheckResponseAsync(response);
+
+        List<DistributionCenterDto>? centers =
+            await response.Content.ReadFromJsonAsync<List<DistributionCenterDto>>();
+        
+        //empty or null  body becomes an empty list, so the page never gets null
+        return centers ?? new List<DistributionCenterDto>();
+    }
+
     public async Task<ShipmentDto> RecordMovementAsync(
         string trackingNumber,
         RecordMovementRequest request)

@@ -18,6 +18,9 @@ public interface IShipmentService
     Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(string email);
 
     Task<List<DistributionCenterDto>> ListActiveCentersAsync();
+    
+    //only admin
+    Task<List<DistributionCenterDto>> ListAllCentersAsync(); 
 
     Task<ShipmentDto> RecordMovementAsync(
         string trackingNumber,
