@@ -66,8 +66,9 @@
             return "Employee";
         }
         
-        //my shipments show sonly the logged-in customer's own parcels, so only customers may open it
-        if (pageType == typeof(Pages.MyShipments))
+        // Only customers can open their shipment list and personal profile.
+        if (pageType == typeof(Pages.MyShipments)
+            || pageType == typeof(Pages.CustomerProfile))
         {
             return "Customer";
         }

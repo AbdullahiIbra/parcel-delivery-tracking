@@ -22,6 +22,16 @@ service AccountService {
 
   // Finds an active customer by email.
   rpc FindActiveCustomerByEmail (CustomerLookupRequest) returns (AccountResponse);
+
+  // Internal calls: Java derives user_id from the authenticated session.
+  // C# checks that the account is an active Customer.
+  rpc GetCustomerProfile (GetCustomerProfileRequest)
+      returns (CustomerProfileResponse);
+
+  // Replaces editable profile fields only.
+  // Duplicate email -> ALREADY_EXISTS; invalid fields -> INVALID_ARGUMENT.
+  rpc UpdateCustomerProfile (UpdateCustomerProfileRequest)
+      returns (CustomerProfileResponse);
 }
 
 message RegisterCustomerRequest {
@@ -55,4 +65,35 @@ message AccountResponse {
   string email = 3;
   // Customer, Employee or Administrator, from the stored account
   string role = 4;
+}
+
+message GetCustomerProfileRequest {
+  int32 user_id = 1;
+}
+
+message UpdateCustomerProfileRequest {
+  // Supplied by Java from the session, never from the browser's form.
+  int32 user_id = 1;
+
+  // Required; use existing name and email validation rules.
+  string full_name = 2;
+  string email = 3;
+
+  // Optional contact fields; empty strings clear existing values.
+  string phone_number = 4;
+  string contact_street = 5;
+  string contact_postal_code = 6;
+  string contact_city = 7;
+  string contact_country = 8;
+}
+
+message CustomerProfileResponse {
+  int32 id = 1;
+  string full_name = 2;
+  string email = 3;
+  string phone_number = 4;
+  string contact_street = 5;
+  string contact_postal_code = 6;
+  string contact_city = 7;
+  string contact_country = 8;
 }

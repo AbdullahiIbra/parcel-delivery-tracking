@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import via.sep3.parceltracking.dto.NewUser;
 import via.sep3.parceltracking.dto.UserRecord;
+import via.sep3.parceltracking.dto.CustomerProfileResponse;
+import via.sep3.parceltracking.dto.UpdateCustomerProfileRequest;
 
 import java.util.concurrent.TimeUnit;
 
@@ -67,6 +69,61 @@ public class GrpcUserDataClient {
             .findActiveCustomerByEmail(request);
 
         return toUserRecord(response);
+    }
+
+    public CustomerProfileResponse getCustomerProfile(int userId) {
+        account.GetCustomerProfileRequest request =
+            account.GetCustomerProfileRequest.newBuilder()
+                .setUserId(userId)
+                .build();
+
+        account.CustomerProfileResponse response = stub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .getCustomerProfile(request);
+
+        return toProfileResponse(response);
+    }
+
+    public CustomerProfileResponse updateCustomerProfile(
+        int userId,
+        UpdateCustomerProfileRequest input) {
+
+        account.UpdateCustomerProfileRequest request =
+            account.UpdateCustomerProfileRequest.newBuilder()
+                .setUserId(userId)
+                .setFullName(input.fullName())
+                .setEmail(input.email())
+                .setPhoneNumber(emptyIfNull(input.phoneNumber()))
+                .setContactStreet(emptyIfNull(input.contactStreet()))
+                .setContactPostalCode(emptyIfNull(input.contactPostalCode()))
+                .setContactCity(emptyIfNull(input.contactCity()))
+                .setContactCountry(emptyIfNull(input.contactCountry()))
+                .build();
+
+        account.CustomerProfileResponse response = stub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .updateCustomerProfile(request);
+
+        return toProfileResponse(response);
+    }
+
+    private static CustomerProfileResponse toProfileResponse(
+        account.CustomerProfileResponse response) {
+
+        return new CustomerProfileResponse(
+            response.getId(),
+            response.getFullName(),
+            response.getEmail(),
+            response.getPhoneNumber(),
+            response.getContactStreet(),
+            response.getContactPostalCode(),
+            response.getContactCity(),
+            response.getContactCountry()
+        );
+    }
+
+    private static String emptyIfNull(String value) {
+        return value == null ? "" : value;
     }
 
     private static UserRecord toUserRecord(account.AccountResponse response) {
