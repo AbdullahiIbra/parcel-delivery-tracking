@@ -1,4 +1,4 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 
 <Router AppAssembly="typeof(Program).Assembly"
         NotFoundPage="typeof(Pages.NotFound)">
@@ -60,7 +60,8 @@
     private static string? RequiredRoles(Type pageType)
     {
         if (pageType == typeof(Pages.CreateShipment)
-            || pageType == typeof(Pages.UpdateShipmentStatus))
+            || pageType == typeof(Pages.UpdateShipmentStatus)
+            || pageType == typeof(Pages.RecordMovement))
         {
             return "Employee";
         }
