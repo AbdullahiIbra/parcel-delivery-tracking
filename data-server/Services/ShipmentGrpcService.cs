@@ -35,6 +35,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         }
 
         DateTime createdAt = DateTime.UtcNow;
+        createdAt = createdAt.AddTicks(-(createdAt.Ticks % TimeSpan.TicksPerMicrosecond));
 
         var shipment = new Shipment
         {
