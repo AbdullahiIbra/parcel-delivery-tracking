@@ -20,29 +20,30 @@ import java.util.Objects;
 import java.util.Set;
 
 @Service
-public class ShipmentServiceImpl implements ShipmentService {
+public class ShipmentServiceImpl implements ShipmentService
+{
 
-    private static final Map<String, Set<String>> NEXT = Map.of(
-            "Registered", Set.of("In Transit"),
-            "In Transit", Set.of("Out for Delivery"),
-            "Out for Delivery", Set.of("Delivered"),
-            "Delivered", Set.of()
-    );
+    private static final Map<String, Set<String>> NEXT = Map.of("Registered",
+        Set.of("In Transit"), "In Transit", Set.of("Out for Delivery"),
+        "Out for Delivery", Set.of("Delivered"), "Delivered", Set.of());
 
     private final GrpcShipmentDataClient client;
 
-    public ShipmentServiceImpl(GrpcShipmentDataClient client) {
+    public ShipmentServiceImpl(GrpcShipmentDataClient client)
+    {
         this.client = client;
     }
 
-    @Override
-    public ShipmentResponse create(CreateShipmentRequest request) {
+    @Override public ShipmentResponse create(CreateShipmentRequest request)
+    {
         return client.createShipment(request);
     }
 
-    @Override
-    public ShipmentResponse findById(String trackingNumber, CurrentUser currentUser) {
-        if (currentUser == null) {
+    @Override public ShipmentResponse findById(String trackingNumber,
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
             throw new UnauthorizedException("Authentication required");
         }
 
@@ -51,33 +52,43 @@ public class ShipmentServiceImpl implements ShipmentService {
         return shipment;
     }
 
-    @Override
-    public List<StatusHistoryEntryDto> findHistoryById(String trackingNumber, CurrentUser currentUser) {
+    @Override public List<StatusHistoryEntryDto> findHistoryById(
+        String trackingNumber, CurrentUser currentUser)
+    {
         return findById(trackingNumber, currentUser).history();
     }
 
-    @Override
-    public List<ShipmentResponse> findMyShipments(CurrentUser currentUser) {
-        if (currentUser == null) {
+    @Override public List<ShipmentResponse> findMyShipments(
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
             throw new UnauthorizedException("Authentication required");
         }
-        if (currentUser.role() != Role.CUSTOMER) {
-            throw new ForbiddenException("Only customers can access their own shipment list");
+        if (currentUser.role() != Role.CUSTOMER)
+        {
+            throw new ForbiddenException(
+                "Only customers can access their own shipment list");
         }
 
-        return client.listCustomerShipments(currentUser.id()).stream()
-                .filter(shipment -> Objects.equals(shipment.customerId(), currentUser.id()))
-                .toList();
+        return client.listCustomerShipments(currentUser.id()).stream().filter(
+                shipment -> Objects.equals(shipment.customerId(), currentUser.id()))
+            .toList();
     }
 
-    @Override
-    public List<ShipmentResponse> search(String query, String status) {
+    @Override public List<ShipmentResponse> search(String query, String status)
+    {
         return client.searchShipments(query, status);
     }
 
-    @Override
-    public List<DistributionCenterDto> listActiveCenters() {
+    @Override public List<DistributionCenterDto> listActiveCenters()
+    {
         return client.listActiveCenters();
+    }
+
+    @Override public List<DistributionCenterDto> listAllCenters()
+    {
+        return client.listAllCenters();
     }
 
     @Override
