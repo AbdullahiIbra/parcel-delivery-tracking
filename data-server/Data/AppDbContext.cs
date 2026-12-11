@@ -11,6 +11,7 @@ public class AppDbContext : DbContext {
     public DbSet<StatusHistory> StatusHistories { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<UserSession> UserSessions { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
         base.OnModelCreating(modelBuilder);
@@ -65,6 +66,24 @@ public class AppDbContext : DbContext {
             .WithMany()
             .HasForeignKey(s => s.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+        
+        var notifications = modelBuilder.Entity<Notification>();
+
+        // The deduplication rule: one row per RabbitMQ event
+        notifications.HasIndex(n => n.SourceEventId).IsUnique();
+
+        // Makes "this customer's notifications, newest first" fast
+        notifications.HasIndex(n => new { n.CustomerId, n.OccurredAt });
+
+        // Foreign keys: a notification can only point to things that exist.
+        // Restrict = deleting a user/shipment/history row with notifications is refused,
+        // so the inbox never points to something that's gone.
+        notifications.HasOne<User>().WithMany()
+            .HasForeignKey(n => n.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        notifications.HasOne<Shipment>().WithMany()
+            .HasForeignKey(n => n.ShipmentId).OnDelete(DeleteBehavior.Restrict);
+        notifications.HasOne<StatusHistory>().WithMany()
+            .HasForeignKey(n => n.TrackingEventId).OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<User>().HasData(
             new User {
