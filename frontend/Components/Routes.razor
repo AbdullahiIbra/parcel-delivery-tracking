@@ -1,4 +1,4 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 
 <Router AppAssembly="typeof(Program).Assembly"
         NotFoundPage="typeof(Pages.NotFound)">
@@ -60,9 +60,16 @@
     private static string? RequiredRoles(Type pageType)
     {
         if (pageType == typeof(Pages.CreateShipment)
-            || pageType == typeof(Pages.UpdateShipmentStatus))
+            || pageType == typeof(Pages.UpdateShipmentStatus)
+            || pageType == typeof(Pages.RecordMovement))
         {
             return "Employee";
+        }
+        
+        //my shipments show sonly the logged-in customer's own parcels, so only customers may open it
+        if (pageType == typeof(Pages.MyShipments))
+        {
+            return "Customer";
         }
 
         // Other pages require login, without an additional role restriction.

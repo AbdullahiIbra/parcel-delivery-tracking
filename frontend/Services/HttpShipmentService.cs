@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using ParcelDeliveryTracking.Frontend.DTOs;
 
 namespace ParcelDeliveryTracking.Frontend.Services;
@@ -22,7 +24,7 @@ public class HttpShipmentService : IShipmentService
             request,
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
 
         return await ReadShipmentAsync(response);
     }
@@ -38,9 +40,24 @@ public class HttpShipmentService : IShipmentService
             $"api/shipments/{number}",
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
 
         return await ReadShipmentAsync(response);
+    }
+
+    public async Task<List<ShipmentDto>> GetMyShipmentsAsync()
+    {
+        // Java reads the customer from the session token, so we never send customerId ourselves.
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/shipments/my",
+            requiresAuthentication: true);
+
+        await CheckResponseAsync(response);
+
+        // An empty JSON array [] becomes an empty list, not null.
+        return await response.Content.ReadFromJsonAsync<List<ShipmentDto>>()
+               ?? new List<ShipmentDto>();
     }
 
     public async Task UpdateShipmentStatusAsync(
@@ -55,61 +72,9 @@ public class HttpShipmentService : IShipmentService
             request,
             requiresAuthentication: true);
 
-        CheckResponse(response);
+        await CheckResponseAsync(response);
     }
 
-    private static async Task<ShipmentDto> ReadShipmentAsync(
-        HttpResponseMessage response)
-    {
-        // Web JSON defaults match Java's camelCase response fields.
-        ShipmentDto? shipment =
-            await response.Content.ReadFromJsonAsync<ShipmentDto>();
-
-        return shipment
-            ?? throw new InvalidOperationException(
-                "The server returned an empty shipment response.");
-    }
-
-    private static void CheckResponse(HttpResponseMessage response)
-    {
-        if (response.IsSuccessStatusCode)
-        {
-            return;
-        }
-
-        // Show understandable messages instead of raw backend errors.
-        string message = response.StatusCode switch
-        {
-            HttpStatusCode.Unauthorized =>
-                "Your session is no longer valid. Please log in again.",
-
-            HttpStatusCode.Forbidden =>
-                "You do not have permission to perform this action.",
-
-            HttpStatusCode.NotFound =>
-                "Shipment not found or unavailable.",
-
-            HttpStatusCode.BadRequest =>
-                "Please check the information you entered.",
-
-            HttpStatusCode.Conflict =>
-                "The action conflicts with the current saved data.",
-
-            HttpStatusCode.BadGateway
-                or HttpStatusCode.ServiceUnavailable
-                or HttpStatusCode.GatewayTimeout =>
-                "The service is temporarily unavailable. Please try again later.",
-
-            _ => "The request could not be completed."
-        };
-
-        throw new HttpRequestException(
-            message,
-            null,
-            response.StatusCode);
-    }
-    
-    // Proposed endpoint: requires S04-T02 backend implementation.
     public async Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(
         string email)
     {
@@ -167,5 +132,114 @@ public class HttpShipmentService : IShipmentService
             return ApiResult<CustomerLookupDto>.Failure(502);
         }
     }
-    
+
+    public async Task<List<DistributionCenterDto>> ListActiveCentersAsync()
+    {
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/distribution-centers",
+            requiresAuthentication: true);
+
+        await CheckResponseAsync(response);
+
+        List<DistributionCenterDto>? centers =
+            await response.Content.ReadFromJsonAsync<List<DistributionCenterDto>>();
+
+        return centers ?? new List<DistributionCenterDto>();
+    }
+
+    public async Task<ShipmentDto> RecordMovementAsync(
+        string trackingNumber,
+        RecordMovementRequest request)
+    {
+        string number = Uri.EscapeDataString(trackingNumber.Trim());
+
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Post,
+            $"api/shipments/{number}/movements",
+            request,
+            requiresAuthentication: true);
+
+        await CheckResponseAsync(response);
+
+        return await ReadShipmentAsync(response);
+    }
+
+    private static async Task<ShipmentDto> ReadShipmentAsync(
+        HttpResponseMessage response)
+    {
+        // Web JSON defaults match Java's camelCase response fields.
+        ShipmentDto? shipment =
+            await response.Content.ReadFromJsonAsync<ShipmentDto>();
+
+        return shipment
+            ?? throw new InvalidOperationException(
+                "The server returned an empty shipment response.");
+    }
+
+    private static async Task CheckResponseAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        string? detail = await TryReadProblemDetailAsync(response);
+
+        // Show understandable messages instead of raw backend errors.
+        string message = response.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized =>
+                "Your session is no longer valid. Please log in again.",
+
+            HttpStatusCode.Forbidden =>
+                "You do not have permission to perform this action.",
+
+            HttpStatusCode.NotFound =>
+                detail ?? "Shipment not found or unavailable.",
+
+            HttpStatusCode.BadRequest =>
+                detail ?? "Please check the information you entered.",
+
+            HttpStatusCode.Conflict =>
+                detail ?? "The action conflicts with the current saved data.",
+
+            HttpStatusCode.BadGateway
+                or HttpStatusCode.ServiceUnavailable
+                or HttpStatusCode.GatewayTimeout =>
+                "The service is temporarily unavailable. Please try again later.",
+
+            _ => detail ?? "The request could not be completed."
+        };
+
+        throw new HttpRequestException(
+            message,
+            null,
+            response.StatusCode);
+    }
+
+    private static async Task<string?> TryReadProblemDetailAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            using JsonDocument doc = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync());
+
+            if (doc.RootElement.TryGetProperty("detail", out JsonElement detailElement) &&
+                detailElement.ValueKind == JsonValueKind.String)
+            {
+                string? detail = detailElement.GetString();
+                if (!string.IsNullOrWhiteSpace(detail))
+                {
+                    return detail;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Fall back to standard status message when body is not ProblemDetail JSON.
+        }
+
+        return null;
+    }
 }

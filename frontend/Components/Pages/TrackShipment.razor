@@ -1,7 +1,9 @@
 @page "/"
 @page "/track-shipment"
+@page "/track-shipment/{TrackingNumber}"
 @using ParcelDeliveryTracking.Frontend.DTOs
 @using ParcelDeliveryTracking.Frontend.Services
+@using System.Text.RegularExpressions
 @inject IShipmentService ShipmentService
 
 <PageTitle>Track shipment</PageTitle>
@@ -35,18 +37,72 @@
         <h2>Shipment details</h2>
 
         <p><strong>Tracking number:</strong> @shipment.TrackingNumber</p>
-        <p><strong>Sender:</strong> @shipment.Sender</p>
-        <p><strong>Recipient:</strong> @shipment.Recipient</p>
         <p><strong>Status:</strong> @shipment.Status</p>
-        <p><strong>Created at:</strong> @shipment.CreatedAt</p>
+
+        <p><strong>Created at:</strong> @shipment.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</p>
+
+        @if (shipment.ParcelDescription != null)
+        {
+            <p><strong>Parcel:</strong> @shipment.ParcelDescription</p>
+        }
+
+        @if (shipment.Weight != null)
+        {
+            <p><strong>Weight:</strong> @shipment.Weight kg</p>
+        }
+
+        @if (shipment.LengthCm != null && shipment.WidthCm != null && shipment.HeightCm != null)
+        {
+            <p><strong>Size:</strong> @shipment.LengthCm × @shipment.WidthCm × @shipment.HeightCm cm</p>
+        }
+
+        <h3>Sender</h3>
+        <p>@shipment.Sender<br />@FormatContact(shipment.SenderContact)</p>
+
+        <h3>Recipient</h3>
+        <p>@shipment.Recipient<br />@FormatContact(shipment.RecipientContact)</p>
+
+        <h3>History</h3>
+        <table class="table">
+            <thead>
+            <tr>
+                <th>Status</th>
+                <th>Event</th>
+                <th>Time</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (StatusHistoryEntryDto entry in shipment.History)
+            {
+                <tr>
+                    <td>@entry.Status</td>
+                    <td>@entry.EventType</td>
+                    <td>@FormatHistoryTimestamp(entry.Timestamp)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
     </div>
 }
 
 @code {
+    //filled automatically from the URL when using /track-shipment/{TrackingNumber}
+    [Parameter] public string? TrackingNumber { get; set; }
     private string trackingNumber = "";
     private string errorMessage = "";
 
     private ShipmentDto? shipment;
+
+    //runs when the page opens (and when the URL param changes)
+    protected override async Task OnParametersSetAsync()
+    {
+        //only search automatically if the URL contained tracking nr
+        if (!string.IsNullOrWhiteSpace(TrackingNumber))
+        {
+            trackingNumber = TrackingNumber; //also fills the input box
+            await SearchShipmentAsync();
+        }
+    }
 
     private async Task SearchShipmentAsync()
     {
@@ -59,14 +115,62 @@
             return;
         }
 
+        string number = trackingNumber.Trim().ToLowerInvariant();
+        //real tracking numbers are always 32 character or 0-9 and a-f (shipment.proto)
+        //checking first stops input like "my" from reaching other endpoints
+        if (!Regex.IsMatch(number, "^[0-9a-f]{32}$"))
+        {
+            errorMessage = "Please enter a valid tracking number (32 characters, digits 0-9 and letters a-f).";
+            return;
+        }
         try
         {
-            shipment = await ShipmentService.GetShipmentAsync(
-                trackingNumber.Trim());
+            shipment = await ShipmentService.GetShipmentAsync(number);
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex) when (ex.StatusCode is not null)
         {
-            errorMessage = "Could not load shipment: " + ex.Message;
+            //404 covers both "doesn't exist" and "belongs to another customer"
+            //HttpShipmentService.CheckResponse already chose a readable message
+            errorMessage = ex.Message;
         }
+        catch (HttpRequestException)
+        {
+            //no status code = Java couldn't be reached at all
+            errorMessage = "Could not reach the server. Please try again later.";
+        }
+    }
+
+    //turns the contact fields inot one readable line
+    private static string FormatContact(ContactDetailsDto? contact)
+    {
+        if (contact is null)
+        {
+            return "No contact details";
+        }
+
+        var parts = new[]
+        {
+            contact.StreetAddress,
+            $"{contact.PostalCode} {contact.City}".Trim(), //code + city as one part
+            contact.Country,
+            contact.Email,
+            contact.PhoneNumber
+        };
+        //skip empty parts and join the rest with commas
+        return string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+    }
+
+    private static string FormatHistoryTimestamp(string rawTimestamp)
+    {
+        if (DateTimeOffset.TryParse(
+                rawTimestamp,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsed))
+        {
+            return parsed.ToLocalTime().ToString("dd-MM-yyyy HH:mm");
+        }
+
+        return rawTimestamp;
     }
 }

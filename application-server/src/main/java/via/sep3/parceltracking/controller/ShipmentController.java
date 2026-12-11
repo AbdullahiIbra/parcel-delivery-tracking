@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
+import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
 import via.sep3.parceltracking.dto.UpdateStatusRequest;
@@ -127,6 +128,23 @@ public class ShipmentController {
             HttpServletRequest request) {
         CurrentUser currentUser = (CurrentUser) request.getAttribute(SessionAuthFilter.CURRENT_USER_ATTR);
         return service.findHistoryById(trackingNumber, currentUser);
+    }
+
+    @PostMapping("/{trackingNumber}/movements")
+    @RequireRoles(Role.EMPLOYEE)
+    @Operation(summary = "Record a shipment arrival or departure",
+            description = "Required role: Employee. Calls gRPC RecordMovement")
+    @ApiResponse(responseCode = "200", description = "Updated shipment with its current center and movement history",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ShipmentResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Invalid input or an unknown or inactive center",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Shipment not found",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "The shipment's status or current center does not allow this movement",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    public ShipmentResponse recordMovement(@PathVariable String trackingNumber,
+                                           @Valid @RequestBody RecordMovementRequest input) {
+        return service.recordMovement(trackingNumber, input);
     }
 
     @PatchMapping("/{trackingNumber}/status")

@@ -8,9 +8,18 @@ public interface IShipmentService
 
     Task<ShipmentDto> GetShipmentAsync(string trackingNumber);
 
+    // shipments owned by the logged-in customer, newest first
+    Task<List<ShipmentDto>> GetMyShipmentsAsync();
+
     Task UpdateShipmentStatusAsync(
         string trackingNumber,
         UpdateShipmentStatusDto request);
-    
+
     Task<ApiResult<CustomerLookupDto>> FindCustomerByEmailAsync(string email);
+
+    Task<List<DistributionCenterDto>> ListActiveCentersAsync();
+
+    Task<ShipmentDto> RecordMovementAsync(
+        string trackingNumber,
+        RecordMovementRequest request);
 }

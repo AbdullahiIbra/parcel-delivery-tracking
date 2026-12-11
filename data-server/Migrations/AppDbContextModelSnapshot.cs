@@ -22,6 +22,56 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.DistributionCenter", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 5L, null, null, null, null, null);
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("DistributionCenters");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            IsActive = true,
+                            Name = "Horsens Hub"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            IsActive = true,
+                            Name = "Aarhus"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            IsActive = true,
+                            Name = "Copenhagen"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            IsActive = true,
+                            Name = "Odense"
+                        });
+                });
+
             modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.Shipment", b =>
                 {
                     b.Property<int>("Id")
@@ -32,6 +82,9 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CurrentCenterId")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("CustomerId")
                         .HasColumnType("integer");
@@ -109,6 +162,8 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CurrentCenterId");
+
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("TrackingNumber")
@@ -125,6 +180,15 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CenterId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Status Update");
+
                     b.Property<int>("ShipmentId")
                         .HasColumnType("integer");
 
@@ -136,6 +200,8 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CenterId");
 
                     b.HasIndex("ShipmentId");
 
@@ -254,6 +320,11 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
             modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.Shipment", b =>
                 {
+                    b.HasOne("ParcelDeliveryTracking.DataServer.Models.DistributionCenter", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentCenterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ParcelDeliveryTracking.DataServer.Models.User", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
@@ -262,6 +333,11 @@ namespace ParcelDeliveryTracking.DataServer.Migrations
 
             modelBuilder.Entity("ParcelDeliveryTracking.DataServer.Models.StatusHistory", b =>
                 {
+                    b.HasOne("ParcelDeliveryTracking.DataServer.Models.DistributionCenter", null)
+                        .WithMany()
+                        .HasForeignKey("CenterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ParcelDeliveryTracking.DataServer.Models.Shipment", null)
                         .WithMany("History")
                         .HasForeignKey("ShipmentId")
