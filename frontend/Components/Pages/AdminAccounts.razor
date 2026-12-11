@@ -1,0 +1,409 @@
+@page "/admin/users"
+@page "/admin/employees"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IAdminAccountService AdminAccountService
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Account administration</PageTitle>
+
+<h1>Account administration</h1>
+
+@if (!string.IsNullOrWhiteSpace(statusBanner))
+{
+    <div class="alert alert-success" role="status">@statusBanner</div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger" role="alert">@errorBanner</div>
+}
+
+<fieldset disabled="@isBusy">
+    <div class="row g-2 mb-3 align-items-end">
+        <div class="col-md-3">
+            <label for="role-filter" class="form-label">Role filter</label>
+            <select id="role-filter" class="form-select" @bind="roleFilter">
+                <option value="All">All accounts</option>
+                <option value="Employee">Employees only</option>
+                <option value="Customer">Customers only</option>
+                <option value="Administrator">Administrators only</option>
+            </select>
+        </div>
+
+        <div class="col-md-5">
+            <label for="account-search" class="form-label">Search by name or email</label>
+            <input id="account-search" class="form-control" @bind="searchQuery" placeholder="Search..." />
+        </div>
+
+        <div class="col-md-4 d-flex gap-2">
+            <button type="button" class="btn btn-primary" @onclick="LoadAccountsAsync">
+                Load accounts
+            </button>
+            <button type="button" class="btn btn-outline-primary" @onclick="ToggleCreateEmployeeForm">
+                @(showCreateEmployee ? "Close create employee" : "New employee account")
+            </button>
+        </div>
+    </div>
+
+    @if (showCreateEmployee)
+    {
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5 card-title">Create employee account</h2>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="emp-name" class="form-label">Full name</label>
+                        <input id="emp-name" class="form-control" @bind="createEmployeeModel.FullName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="emp-email" class="form-label">Email</label>
+                        <input id="emp-email" type="email" class="form-control" @bind="createEmployeeModel.Email" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="emp-password" class="form-label">Password</label>
+                        <input id="emp-password" type="password" class="form-control" @bind="createEmployeeModel.Password" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="emp-phone" class="form-label">Phone number</label>
+                        <input id="emp-phone" class="form-control" @bind="createEmployeeModel.PhoneNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="emp-street" class="form-label">Street</label>
+                        <input id="emp-street" class="form-control" @bind="createEmployeeModel.ContactStreet" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="emp-postal" class="form-label">Postal code</label>
+                        <input id="emp-postal" class="form-control" @bind="createEmployeeModel.ContactPostalCode" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="emp-city" class="form-label">City</label>
+                        <input id="emp-city" class="form-control" @bind="createEmployeeModel.ContactCity" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="emp-country" class="form-label">Country</label>
+                        <input id="emp-country" class="form-control" @bind="createEmployeeModel.ContactCountry" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="button" class="btn btn-success" @onclick="CreateEmployeeAsync">
+                        Create employee
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="table-responsive mb-4">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (accounts.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-muted">No accounts loaded or matching filter.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (AdminAccountDto item in accounts)
+                    {
+                        <tr class="@(selectedAccount?.Id == item.Id ? "table-active" : "")">
+                            <td>@item.Id</td>
+                            <td>@item.FullName</td>
+                            <td>@item.Email</td>
+                            <td>@item.Role</td>
+                            <td>@item.AccountStatus</td>
+                            <td>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        @onclick="() => SelectAccountAsync(item.Id)">
+                                    Select
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (selectedAccount is not null)
+    {
+        <div class="card">
+            <div class="card-body">
+                <h2 class="h5 card-title">
+                    Account #@selectedAccount.Id &mdash; @selectedAccount.Email
+                </h2>
+                <p class="text-muted mb-3">
+                    Current status: <strong>@selectedAccount.AccountStatus</strong> | Role: <strong>@selectedAccount.Role</strong>
+                </p>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="edit-name" class="form-label">Full name</label>
+                        <input id="edit-name" class="form-control" @bind="editModel.FullName" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="edit-role" class="form-label">Role</label>
+                        <select id="edit-role" class="form-select" @bind="editModel.Role">
+                            <option value="Customer">Customer</option>
+                            <option value="Employee">Employee</option>
+                            <option value="Administrator">Administrator</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="edit-phone" class="form-label">Phone number</label>
+                        <input id="edit-phone" class="form-control" @bind="editModel.PhoneNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="edit-street" class="form-label">Street</label>
+                        <input id="edit-street" class="form-control" @bind="editModel.ContactStreet" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="edit-postal" class="form-label">Postal code</label>
+                        <input id="edit-postal" class="form-control" @bind="editModel.ContactPostalCode" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="edit-city" class="form-label">City</label>
+                        <input id="edit-city" class="form-control" @bind="editModel.ContactCity" />
+                    </div>
+                    <div class="col-md-2">
+                        <label for="edit-country" class="form-label">Country</label>
+                        <input id="edit-country" class="form-control" @bind="editModel.ContactCountry" />
+                    </div>
+                </div>
+
+                <div class="mt-3 d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary" @onclick="SaveAccountChangesAsync">
+                        Save changes
+                    </button>
+
+                    @if (string.Equals(selectedAccount.AccountStatus, "Active", StringComparison.OrdinalIgnoreCase) &&
+                         selectedAccount.Id != currentAdminUserId)
+                    {
+                        <button type="button" class="btn btn-outline-danger" @onclick="() => confirmDeactivate = true">
+                            Deactivate account
+                        </button>
+                    }
+                </div>
+
+                @if (confirmDeactivate)
+                {
+                    <div class="alert alert-warning mt-3">
+                        <p class="mb-2">
+                            Confirm deactivation for <strong>@selectedAccount.Email</strong> (@selectedAccount.Role)?
+                            This immediately revokes active sessions and blocks login while keeping shipment history intact.
+                        </p>
+                        <button type="button" class="btn btn-danger btn-sm me-2" @onclick="ConfirmDeactivateAsync">
+                            Confirm deactivation
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" @onclick="() => confirmDeactivate = false">
+                            Cancel
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</fieldset>
+
+@code {
+    private string roleFilter = "All";
+    private string searchQuery = "";
+    private string statusBanner = "";
+    private string errorBanner = "";
+    private bool isBusy;
+    private bool showCreateEmployee;
+    private bool confirmDeactivate;
+    private int currentAdminUserId;
+
+    private List<AdminAccountDto> accounts = new();
+    private AdminAccountDto? selectedAccount;
+    private CreateEmployeeDto createEmployeeModel = new();
+    private UpdateAdminAccountDto editModel = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState state = await AuthStateProvider.GetAuthenticationStateAsync();
+        string? idRaw = state.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        int.TryParse(idRaw, out currentAdminUserId);
+
+        await LoadAccountsAsync();
+    }
+
+    private void ToggleCreateEmployeeForm()
+    {
+        showCreateEmployee = !showCreateEmployee;
+        errorBanner = "";
+    }
+
+    private async Task LoadAccountsAsync()
+    {
+        if (isBusy) return;
+        isBusy = true;
+        errorBanner = "";
+        confirmDeactivate = false;
+
+        try
+        {
+            accounts = await AdminAccountService.ListAccountsAsync(roleFilter, searchQuery);
+            if (selectedAccount is not null)
+            {
+                AdminAccountDto? refreshed = accounts.FirstOrDefault(a => a.Id == selectedAccount.Id);
+                if (refreshed is not null)
+                {
+                    BindSelectedAccount(refreshed);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SelectAccountAsync(int userId)
+    {
+        if (isBusy) return;
+        isBusy = true;
+        errorBanner = "";
+        statusBanner = "";
+        confirmDeactivate = false;
+
+        try
+        {
+            AdminAccountDto detail = await AdminAccountService.GetAccountAsync(userId);
+            BindSelectedAccount(detail);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void BindSelectedAccount(AdminAccountDto account)
+    {
+        selectedAccount = account;
+        editModel = new UpdateAdminAccountDto
+        {
+            FullName = account.FullName,
+            PhoneNumber = account.PhoneNumber,
+            ContactStreet = account.ContactStreet,
+            ContactPostalCode = account.ContactPostalCode,
+            ContactCity = account.ContactCity,
+            ContactCountry = account.ContactCountry,
+            Role = account.Role
+        };
+    }
+
+    private async Task CreateEmployeeAsync()
+    {
+        if (isBusy) return;
+        isBusy = true;
+        errorBanner = "";
+        statusBanner = "";
+
+        try
+        {
+            AdminAccountDto created = await AdminAccountService.CreateEmployeeAsync(createEmployeeModel);
+            createEmployeeModel = new CreateEmployeeDto();
+            showCreateEmployee = false;
+            statusBanner = $"Created employee account #{created.Id} ({created.Email}).";
+            accounts = await AdminAccountService.ListAccountsAsync(roleFilter, searchQuery);
+            BindSelectedAccount(created);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SaveAccountChangesAsync()
+    {
+        if (isBusy || selectedAccount is null) return;
+        isBusy = true;
+        errorBanner = "";
+        statusBanner = "";
+
+        int targetId = selectedAccount.Id;
+        UpdateAdminAccountDto payload = new()
+        {
+            FullName = editModel.FullName,
+            PhoneNumber = editModel.PhoneNumber,
+            ContactStreet = editModel.ContactStreet,
+            ContactPostalCode = editModel.ContactPostalCode,
+            ContactCity = editModel.ContactCity,
+            ContactCountry = editModel.ContactCountry,
+            Role = editModel.Role
+        };
+
+        try
+        {
+            AdminAccountDto updated = await AdminAccountService.UpdateAccountAsync(targetId, payload);
+            statusBanner = $"Saved changes for account #{updated.Id} ({updated.Email}).";
+            accounts = await AdminAccountService.ListAccountsAsync(roleFilter, searchQuery);
+            BindSelectedAccount(updated);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ConfirmDeactivateAsync()
+    {
+        if (isBusy || selectedAccount is null) return;
+        isBusy = true;
+        errorBanner = "";
+        statusBanner = "";
+
+        int targetId = selectedAccount.Id;
+
+        try
+        {
+            AdminAccountDto deactivated = await AdminAccountService.DeactivateAccountAsync(targetId);
+            confirmDeactivate = false;
+            statusBanner = $"Deactivated account #{deactivated.Id} ({deactivated.Email}) and revoked active sessions.";
+            accounts = await AdminAccountService.ListAccountsAsync(roleFilter, searchQuery);
+            BindSelectedAccount(deactivated);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}

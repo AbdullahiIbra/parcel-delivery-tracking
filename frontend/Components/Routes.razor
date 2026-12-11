@@ -65,11 +65,15 @@
         {
             return "Employee";
         }
-        
-        //my shipments show sonly the logged-in customer's own parcels, so only customers may open it
+
         if (pageType == typeof(Pages.MyShipments))
         {
             return "Customer";
+        }
+
+        if (pageType == typeof(Pages.AdminAccounts))
+        {
+            return "Administrator";
         }
 
         // Other pages require login, without an additional role restriction.
