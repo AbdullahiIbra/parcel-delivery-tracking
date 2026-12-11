@@ -38,35 +38,36 @@
 
         <p><strong>Tracking number:</strong> @shipment.TrackingNumber</p>
         <p><strong>Status:</strong> @shipment.Status</p>
-        
+
         <p><strong>Created at:</strong> @shipment.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</p>
-        
+
         @if (shipment.ParcelDescription != null)
         {
             <p><strong>Parcel:</strong> @shipment.ParcelDescription</p>
         }
-        
+
         @if (shipment.Weight != null)
         {
             <p><strong>Weight:</strong> @shipment.Weight kg</p>
         }
-        
+
         @if (shipment.LengthCm != null && shipment.WidthCm != null && shipment.HeightCm != null)
         {
             <p><strong>Size:</strong> @shipment.LengthCm × @shipment.WidthCm × @shipment.HeightCm cm</p>
         }
-        
+
         <h3>Sender</h3>
         <p>@shipment.Sender<br />@FormatContact(shipment.SenderContact)</p>
 
         <h3>Recipient</h3>
         <p>@shipment.Recipient<br />@FormatContact(shipment.RecipientContact)</p>
-        
+
         <h3>History</h3>
         <table class="table">
             <thead>
             <tr>
                 <th>Status</th>
+                <th>Event</th>
                 <th>Time</th>
             </tr>
             </thead>
@@ -75,6 +76,7 @@
             {
                 <tr>
                     <td>@entry.Status</td>
+                    <td>@entry.EventType</td>
                     <td>@FormatHistoryTimestamp(entry.Timestamp)</td>
                 </tr>
             }
@@ -90,7 +92,7 @@
     private string errorMessage = "";
 
     private ShipmentDto? shipment;
-    
+
     //runs when the page opens (and when the URL param changes)
     protected override async Task OnParametersSetAsync()
     {
@@ -137,7 +139,7 @@
             errorMessage = "Could not reach the server. Please try again later.";
         }
     }
-    
+
     //turns the contact fields inot one readable line
     private static string FormatContact(ContactDetailsDto? contact)
     {
@@ -157,6 +159,7 @@
         //skip empty parts and join the rest with commas
         return string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
+
     private static string FormatHistoryTimestamp(string rawTimestamp)
     {
         if (DateTimeOffset.TryParse(

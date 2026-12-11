@@ -55,6 +55,10 @@ public class GlobalExceptionHandler {
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.UNAUTHORIZED,
                     desc != null && !desc.isBlank() ? desc : "Invalid email or password");
+            case FAILED_PRECONDITION ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.CONFLICT,
+                    desc != null && !desc.isBlank() ? desc : "Action conflicts with current state");
             case ALREADY_EXISTS ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.CONFLICT,

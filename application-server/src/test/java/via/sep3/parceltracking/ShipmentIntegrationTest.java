@@ -131,8 +131,27 @@ class ShipmentIntegrationTest {
     @Test
     void updatesThroughAllStatuses() throws Exception {
         String number = createShipment();
+        HttpRequest centersRequest = HttpRequest.newBuilder()
+            .uri(URI.create("http://127.0.0.1:" + port + "/api/distribution-centers"))
+            .header("Authorization", "Bearer " + employeeToken)
+            .GET()
+            .build();
+
+        HttpResponse<String> centers = client.send(
+            centersRequest, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, centers.statusCode());
+        int centerId = mapper.readTree(centers.body()).get(0).get("id").asInt();
+
+        assertEquals(200, request("POST", "/" + number + "/movements",
+            "{\"movementType\":\"Arrival\",\"centerId\":" + centerId + "}").statusCode());
 
         for (String status : new String[]{"In Transit", "Out for Delivery", "Delivered"}) {
+            if (status.equals("Out for Delivery")) {
+                assertEquals(200, request("POST", "/" + number + "/movements",
+                    "{\"movementType\":\"Departure\",\"centerId\":" + centerId + "}").statusCode());
+            }
+
             HttpResponse<String> response = update(number, status);
             assertEquals(200, response.statusCode(), response.body());
             assertEquals(number, mapper.readTree(response.body()).get("trackingNumber").asString());
