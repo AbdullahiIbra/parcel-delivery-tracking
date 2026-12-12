@@ -2,15 +2,14 @@ package via.sep3.parceltracking.service;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import via.sep3.parceltracking.client.GrpcUserDataClient;
 import via.sep3.parceltracking.dto.CustomerProfileResponse;
 import via.sep3.parceltracking.dto.UpdateCustomerProfileRequest;
 import via.sep3.parceltracking.security.CurrentUser;
 import via.sep3.parceltracking.security.Role;
 import via.sep3.parceltracking.security.SessionAuthFilter;
+import via.sep3.parceltracking.exception.CustomerProfileNotFoundException;
 
 @Service
 public class CustomerProfileService {
@@ -48,10 +47,7 @@ public class CustomerProfileService {
       StatusRuntimeException exception) {
 
     if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
-      return new ResponseStatusException(
-          HttpStatus.NOT_FOUND,
-          "Active customer profile not found"
-      );
+      return new CustomerProfileNotFoundException();
     }
 
     // Existing global handling maps invalid input to 400,

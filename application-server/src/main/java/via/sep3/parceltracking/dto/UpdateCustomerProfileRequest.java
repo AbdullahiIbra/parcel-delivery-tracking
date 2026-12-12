@@ -13,10 +13,19 @@ public record UpdateCustomerProfileRequest(
     @NotBlank @Email @Size(max = 255)
     String email,
 
+    @Size(max = 30)
     String phoneNumber,
+
+    @Size(max = 200)
     String contactStreet,
+
+    @Size(max = 20)
     String contactPostalCode,
+
+    @Size(max = 100)
     String contactCity,
+
+    @Size(max = 100)
     String contactCountry
 ) {
 }

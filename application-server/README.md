@@ -120,6 +120,9 @@ contactCity, contactCountry.
 Name and email are required. Contact fields are optional; empty values
 clear them. Email is normalized and must remain unique.
 
+Contact-field limits are 30 characters for phone, 200 for street,
+20 for postal code, and 100 each for city and country.
+
 Profile updates do not change passwords, roles, account status or
 existing shipment snapshots. Shipments remain associated by customer ID.
 After changing email, use the new email with the existing password to log in.
