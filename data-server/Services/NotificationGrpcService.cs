@@ -37,8 +37,8 @@ public class NotificationGrpcService : NotificationService.NotificationServiceBa
                 TrackingNumber = n.TrackingNumber,
                 OldStatus = n.OldStatus,
                 NewStatus = n.NewStatus,
-                //"0" ISO-8601 round-trip format, the same as shipment history time
-                OccurredAt = n.OccurredAt.ToUniversalTime().ToString("0")
+                //"O" ISO-8601 round-trip format, the same as shipment history time
+                OccurredAt = n.OccurredAt.ToUniversalTime().ToString("O")
             })
             .ToListAsync(context.CancellationToken);
 

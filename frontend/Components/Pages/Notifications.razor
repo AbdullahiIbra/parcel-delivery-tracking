@@ -80,6 +80,6 @@ else if (notifications.Count > 0)
     private static string FormatTime(string raw) =>
         DateTimeOffset.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
-            ? parsed.ToLocalTime().ToString("dd-MM-yyyy HH:mm")
+            ? parsed.ToLocalTime().ToString("dd-MM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)
             : raw;
 }
