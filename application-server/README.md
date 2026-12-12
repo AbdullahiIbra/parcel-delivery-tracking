@@ -100,3 +100,19 @@ All 9 tests passed, including the existing context test.
 | Unavailable service | 502 with UNAVAILABLE | Pass |
 
 Shipment checks use real C# and PostgreSQL. Failure checks use a test gRPC server. An extra SQL check confirmed the saved history. No fixes were needed.
+
+## RabbitMQ
+
+Start RabbitMQ from the repository root:
+
+docker compose up -d
+docker compose exec rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+
+Events are published after a status change is saved successfully.
+Rejected updates do not publish any events.
+
+The publisher uses broker confirmations and up to three retries.
+
+There is no outbox. If publishing fails or the server crashes between
+saving and publishing, the status stays saved but the notification
+may be lost. Retries may also produce duplicate events with the same ID.

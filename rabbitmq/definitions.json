@@ -1,0 +1,43 @@
+{
+  "vhosts": [
+    { "name": "/" }
+  ],
+  "exchanges": [
+    {
+      "name": "shipment.events",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "notifications.shipment",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "shipment.events",
+      "vhost": "/",
+      "destination": "notifications.shipment",
+      "destination_type": "queue",
+      "routing_key": "shipment.status.*",
+      "arguments": {}
+    },
+    {
+      "source": "shipment.events",
+      "vhost": "/",
+      "destination": "notifications.shipment",
+      "destination_type": "queue",
+      "routing_key": "shipment.movement.*",
+      "arguments": {}
+    }
+  ]
+}
