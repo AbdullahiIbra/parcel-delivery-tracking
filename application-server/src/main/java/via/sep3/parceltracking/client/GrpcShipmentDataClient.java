@@ -22,6 +22,7 @@ import via.sep3.parceltracking.exception.ShipmentNotFoundException;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import shipment.SavedStatusChange;
 
 @Component
 public class GrpcShipmentDataClient {
@@ -163,13 +164,24 @@ public class GrpcShipmentDataClient {
         }
     }
 
-    public ShipmentResponse updateShipmentStatus(String trackingNumber, String status) {
+    public record StatusUpdateResult(
+        ShipmentResponse shipment,
+        SavedStatusChange savedStatusChange
+    ) {}
+
+    public StatusUpdateResult updateShipmentStatus(String trackingNumber, String status) {
         try {
-            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .updateShipmentStatus(shipment.UpdateShipmentStatusRequest.newBuilder()
-                            .setTrackingNumber(trackingNumber)
-                            .setStatus(status)
-                            .build()));
+            var response = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .updateShipmentStatus(shipment.UpdateShipmentStatusRequest.newBuilder()
+                    .setTrackingNumber(trackingNumber)
+                    .setStatus(status)
+                    .build());
+
+            return new StatusUpdateResult(
+                convert(response),
+                response.hasSavedStatusChange()
+                    ? response.getSavedStatusChange()
+                    : null);
         } catch (StatusRuntimeException exception) {
             throw translateError(exception, trackingNumber);
         }

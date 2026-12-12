@@ -42,6 +42,7 @@ await Move("Arrival", 0, BadRequest);
 await Move("Arrival", int.MaxValue, BadRequest);
 await Move("Unknown", horsens, BadRequest);
 await Move("Departure", horsens, Conflict);
+await Send(HttpMethod.Patch, path + "/status", employee, new { status = "In Transit" }, Conflict);
 await VerifyState("Registered", null, 1);
 
 var testCenter = new DistributionCenter { Name = $"Movement test {Guid.NewGuid():N}", IsActive = true };
@@ -55,6 +56,8 @@ await VerifyState("Registered", testCenter.Id, 2, "Arrival");
 
 await CheckArrivalAndStatusUpdate(testCenter.Id);
 await SetStatus("In Transit");
+await Send(HttpMethod.Patch, path + "/status", employee, new { status = "Out for Delivery" }, Conflict);
+await VerifyState("In Transit", testCenter.Id, 3);
 testCenter.IsActive = false;
 await database.SaveChangesAsync();
 var active = await Send(HttpMethod.Get, "/api/distribution-centers", employee);
@@ -76,6 +79,7 @@ var afterRace = await History();
 Check(afterRace.Take(priorHistory.Length).SequenceEqual(priorHistory), "Earlier history changed");
 int winner = afterRace.Last().CenterId!.Value;
 Check(winner == horsens || winner == aarhus, "Unexpected arrival center");
+await Send(HttpMethod.Patch, path + "/status", employee, new { status = "Out for Delivery" }, Conflict);
 await VerifyState("In Transit", winner, 5, "Arrival");
 await Move("Departure", winner);
 await VerifyState("In Transit", null, 6, "Departure", winner);

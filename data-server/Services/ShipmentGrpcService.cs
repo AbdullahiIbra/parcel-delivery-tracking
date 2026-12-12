@@ -35,6 +35,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         }
 
         DateTime createdAt = DateTime.UtcNow;
+        createdAt = createdAt.AddTicks(-(createdAt.Ticks % TimeSpan.TicksPerMicrosecond));
 
         var shipment = new Shipment
         {
@@ -253,30 +254,82 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
 
     public override async Task<ShipmentResponse> UpdateShipmentStatus(
         UpdateShipmentStatusRequest request,
-        ServerCallContext context)
-    {
+        ServerCallContext context){
         var token = context.CancellationToken;
         await using var transaction = await database.Database.BeginTransactionAsync(token);
         var shipment = await LoadShipmentForUpdate(request.TrackingNumber, token);
 
-        if (!IsValidStatus(request.Status))
+        ValidateStatusTransition(shipment, request.Status);
+
+        string oldStatus = shipment.Status;
+        shipment.Status = request.Status;
+
+        DateTime timestamp = DateTime.UtcNow;
+        timestamp = timestamp.AddTicks(-(timestamp.Ticks % TimeSpan.TicksPerMicrosecond));
+
+        var savedEvent = new StatusHistory{
+            Status = shipment.Status,
+            Timestamp = timestamp
+        };
+
+        shipment.History.Add(savedEvent);
+
+        await database.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+
+        var response = ToResponse(shipment);
+        response.SavedStatusChange = new SavedStatusChange{
+            ShipmentId = shipment.Id,
+            TrackingEventId = savedEvent.Id,
+            OldStatus = oldStatus,
+            OccurredAt = savedEvent.Timestamp.ToString("O")
+        };
+
+        return response;
+    }
+
+    public static void ValidateStatusTransition(Shipment shipment, string status)
+    {
+        if (!IsValidStatus(status))
         {
             throw new RpcException(new Status(
                 StatusCode.InvalidArgument,
                 "Unknown shipment status"));
         }
 
-        shipment.Status = request.Status;
-
-        shipment.History.Add(new StatusHistory
+        bool validTransition = (shipment.Status, status) switch
         {
-            Status = shipment.Status,
-            Timestamp = DateTime.UtcNow
-        });
+            ("Registered", "In Transit") => true,
+            ("In Transit", "Out for Delivery") => true,
+            ("Out for Delivery", "Delivered") => true,
+            _ => false
+        };
 
-        await database.SaveChangesAsync(token);
-        await transaction.CommitAsync(token);
-        return ToResponse(shipment);
+        if (!validTransition)
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "Invalid shipment status transition"));
+        }
+
+        if (shipment.Status == "Registered" &&
+            status == "In Transit" &&
+            shipment.CurrentCenterId is null)
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "First arrival at a distribution center is required"));
+        }
+
+        if (shipment.Status == "In Transit" &&
+            status == "Out for Delivery" &&
+            (shipment.CurrentCenterId.HasValue ||
+             !shipment.History.Any(entry => entry.EventType == "Departure")))
+        {
+            throw new RpcException(new Status(
+                StatusCode.FailedPrecondition,
+                "Departure from a distribution center is required"));
+        }
     }
 
     private async Task<Shipment> LoadShipmentForUpdate(string trackingNumber, CancellationToken token)
