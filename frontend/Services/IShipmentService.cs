@@ -21,6 +21,9 @@ public interface IShipmentService
     
     //only admin
     Task<List<DistributionCenterDto>> ListAllCentersAsync(); 
+    
+    //admin only, activate = true, deactivate = false, one center
+    Task<DistributionCenterDto> SetCenterActiveAsync(int centerId, bool active);
 
     Task<ShipmentDto> RecordMovementAsync(
         string trackingNumber,

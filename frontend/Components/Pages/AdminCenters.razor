@@ -22,6 +22,13 @@
     </div>
 }
 
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success" role="alert">
+        @successMessage
+    </div>
+}
+
 @if (isLoading)
 {
     <p>Loading distribution centres...</p>
@@ -39,7 +46,7 @@ else if (centers.Count > 0)
                 <th scope="col">ID</th>
                 <th scope="col">Name</th>
                 <th scope="col">Status</th>
-                @* OPT02-T02/T03 will add an Actions column with the activate/deactivate toggle *@
+                <th scope="col">Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -59,6 +66,22 @@ else if (centers.Count > 0)
                             <span class="badge bg-secondary">Inactive</span>
                         }
                     </td>
+                    <td>
+                        @* One button that does the opposite of the current state *@
+                        <button type="button"
+                                class="btn btn-sm @(center.Active ? "btn-outline-danger" : "btn-outline-success")"
+                                disabled="@(updatingCenterId != null)"
+                                @onclick="() => ToggleAsync(center)">
+                            @if (updatingCenterId == center.Id)
+                            {
+                                <span>Saving...</span>
+                            }
+                            else
+                            {
+                                @(center.Active ? "Deactivate" : "Activate")
+                            }
+                        </button>
+                    </td>
                 </tr>
             }
         </tbody>
@@ -68,6 +91,8 @@ else if (centers.Count > 0)
 @code {
     private List<DistributionCenterDto> centers = new();
     private string errorMessage = "";
+    private string successMessage = "";
+    private int? updatingCenterId;   // the centre being saved right now; null = nothing in progress
     private bool isLoading = true;   // true from the start, so "Loading..." shows immediately
 
     // Runs once when the page opens
@@ -88,6 +113,38 @@ else if (centers.Count > 0)
         {
             // finally runs whether the call worked or failed, so loading always stops
             isLoading = false;
+        }
+    }
+    
+    private async Task ToggleAsync(DistributionCenterDto center)
+    {
+        if (updatingCenterId != null)
+        {
+            return;   // ignore extra clicks while one save is running
+        }
+
+        successMessage = "";
+        errorMessage = "";
+        updatingCenterId = center.Id;   // disables all buttons, shows "Saving..." on this row
+
+        try
+        {
+            // Ask for the opposite of the current state
+            DistributionCenterDto updated =
+                await ShipmentService.SetCenterActiveAsync(center.Id, !center.Active);
+
+            // Show the state the server saved, not what we assumed
+            center.Active = updated.Active;
+            successMessage = $"{updated.Name} is now {(updated.Active ? "active" : "inactive")}.";
+        }
+        catch (Exception ex)
+        {
+            // e.g. 409: "Aalborg still has 1 shipment(s). Record their departure before deactivating it."
+            errorMessage = "Could not update center: " + ex.Message;
+        }
+        finally
+        {
+            updatingCenterId = null;   // buttons work again
         }
     }
 }

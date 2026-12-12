@@ -5,11 +5,11 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import via.sep3.parceltracking.dto.DistributionCenterDto;
+import via.sep3.parceltracking.dto.SetCenterActiveRequest;
 import via.sep3.parceltracking.security.RequireRoles;
 import via.sep3.parceltracking.security.Role;
 import via.sep3.parceltracking.service.ShipmentService;
@@ -44,5 +44,22 @@ public class AdminDistributionCenterController {
     return service.listAllCenters();
   }
 
-  // OPT02-T02/T03 will add the activate/deactivate endpoint here
+  @PatchMapping("/{centerId}")   // = PATCH /api/admin/distribution-centers/5
+  @Operation(summary = "Activate or deactivate a distribution center",
+      description = "Calls gRPC SetCenterActive. Body {\"active\": true} or {\"active\": false}. "
+          + "Setting the state a center already has returns it unchanged. "
+          + "Inactive centers disappear from the employee center list and reject new movements.")
+  @ApiResponse(responseCode = "200", description = "Center with its new state", content =
+  @Content(mediaType = "application/json", schema = @Schema(implementation = DistributionCenterDto.class)))
+  @ApiResponse(responseCode = "400", description = "Missing or malformed body, or center ID is not positive", content =
+  @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(responseCode = "404", description = "Distribution center not found", content =
+  @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(responseCode = "409", description = "Cannot deactivate: shipments are currently at this center", content =
+  @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+  public DistributionCenterDto setCenterActive(
+      @PathVariable int centerId,                            // the {centerId} part of the URL
+      @Valid @RequestBody SetCenterActiveRequest input) {    // @Valid runs @NotNull
+    return service.setCenterActive(centerId, input.active());
+  }
 }

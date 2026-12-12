@@ -170,6 +170,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
             .Where(c => c.IsActive)
             .OrderBy(c => c.Id)
             .Select(c => new CenterSummary { Id = c.Id, Name = c.Name, IsActive = c.IsActive})
+
             .ToListAsync(context.CancellationToken);
 
         var response = new CenterListResponse();
@@ -192,6 +193,71 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         var response = new CenterListResponse();
         response.Centers.AddRange(centers);
         return response;
+    }
+    
+    //Activate or deactivate one center = only admin can call this
+    public override async Task<CenterSummary> SetCenterActive(
+        SetCenterActiveRequest request,
+        ServerCallContext context)
+    {
+        if (request.CenterId <= 0)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument,
+                "Center ID must be positive"));
+        }
+
+        var token = context.CancellationToken;
+        
+        //Transaction: the parcel chack and the change happen as one unit, so nothing can arrive "in between"
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        
+        //FOR UPDATE locks this center's row:
+        // - waits until movements in progress are finished
+        // - new movements at this center wait until we commit, then see the new state
+        var center = await database.DistributionCenters
+            .FromSql($"""SELECT * FROM "DistributionCenters" WHERE "Id" = {request.CenterId} FOR UPDATE""")
+            .SingleOrDefaultAsync(token);
+
+        if (center is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound,
+                "Distribution center not found"));
+        }
+        
+        //only do smth if the state really changes
+        //clicking "Activate" on an active center just returns it unchanged
+        if (center.IsActive != request.IsActive)
+        {
+            if (!request.IsActive)
+            {
+                //a center with parcels still at it cant be deactivated, bc inactive centers allow no departure = parcels would get stuck
+                int shipmentsHere = await database.Shipments
+                    .CountAsync(s => s.CurrentCenterId == center.Id, token);
+
+                if (shipmentsHere > 0)
+                {
+                    //failed_precondition = 409 with message
+                    throw new RpcException(new Status(StatusCode.FailedPrecondition,
+                        $"{center.Name} still has {shipmentsHere} shipment(s). " + 
+                        "Record their departure before deactivating it."));
+                }
+            }
+
+            center.IsActive = request.IsActive; //EF tracks change
+            await database.SaveChangesAsync(token); //and sends update here
+        }
+
+        //handling a race condition:
+        //if arrival is first: deactivation waits for it to finish, than it counts the parcel that just arrived and refuses with 409
+        //if deactivation first: the arrival waits for it to finish, than sees that Aalborg is inactive and is rejected with 400
+        //either ways no parcel ends up stuck
+        await transaction.CommitAsync(token); //releases the lock
+        return new CenterSummary
+        {
+            Id = center.Id,
+            Name = center.Name,
+            IsActive = center.IsActive
+        };
     }
 
     public override async Task<ShipmentResponse> RecordMovement(
