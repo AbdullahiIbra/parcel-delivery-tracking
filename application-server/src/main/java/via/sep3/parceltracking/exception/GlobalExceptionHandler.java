@@ -66,4 +66,15 @@ public class GlobalExceptionHandler {
                     "Data server unavailable: " + exception.getStatus().getCode());
         };
     }
+
+    // Return the same ProblemDetail format used by other REST errors.
+    @ExceptionHandler(CustomerProfileNotFoundException.class)
+    public ProblemDetail handleProfileNotFound(
+        CustomerProfileNotFoundException exception) {
+
+        return ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            exception.getMessage()
+        );
+    }
 }
