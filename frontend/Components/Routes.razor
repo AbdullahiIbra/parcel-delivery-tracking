@@ -66,11 +66,18 @@
             return "Employee";
         }
         
-        //my shipments show sonly the logged-in customer's own parcels, so only customers may open it
+// Only customers can open their shipment list, personal profile, and notifications.
         if (pageType == typeof(Pages.MyShipments)
+            || pageType == typeof(Pages.CustomerProfile)
             || pageType == typeof(Pages.Notifications))
         {
             return "Customer";
+        }
+        
+        //only admin may see all centres, including inactive enes
+        if (pageType == typeof(Pages.AdminCenters))
+        {
+            return "Administrator";
         }
 
         // Other pages require login, without an additional role restriction.

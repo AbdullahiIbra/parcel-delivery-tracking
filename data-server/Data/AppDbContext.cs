@@ -34,12 +34,20 @@ public class AppDbContext : DbContext {
 
         var centers = modelBuilder.Entity<DistributionCenter>();
         centers.HasIndex(c => c.Name).IsUnique();
-        centers.Property(c => c.Id).HasIdentityOptions(startValue: 5);
+        //startValue = next allowed id is 11, so that no two cities have the same id
+        centers.Property(c => c.Id).HasIdentityOptions(startValue: 11);
+        //HasData = rows inserted through migration, so every db gets the same centres
         centers.HasData(
             new DistributionCenter { Id = 1, Name = "Horsens Hub", IsActive = true },
             new DistributionCenter { Id = 2, Name = "Aarhus", IsActive = true },
             new DistributionCenter { Id = 3, Name = "Copenhagen", IsActive = true },
-            new DistributionCenter { Id = 4, Name = "Odense", IsActive = true }
+            new DistributionCenter { Id = 4, Name = "Odense", IsActive = true },
+            new DistributionCenter { Id = 5, Name = "Aalborg", IsActive = true},
+            new DistributionCenter { Id = 6, Name = "Viborg", IsActive = true},
+            new DistributionCenter { Id = 7, Name = "Esbjerg", IsActive = true},
+            new DistributionCenter { Id = 8, Name = "Skagen", IsActive = true},
+            new DistributionCenter { Id = 9, Name = "Vejle", IsActive = true},
+            new DistributionCenter { Id = 10, Name = "Kolding", IsActive = true}
         );
 
         modelBuilder.Entity<Shipment>()

@@ -24,6 +24,7 @@ builder.Services.AddScoped<IShipmentService, HttpShipmentService>();
 builder.Services.AddScoped<ApiClient>(); //shared REST sender
 builder.Services.AddScoped<IAuthService, HttpAuthService>(); //registration (later login/logout)
 builder.Services.AddScoped<ICustomerNotificationService, HttpCustomerNotificationService>(); //customer inbox
+builder.Services.AddScoped<ICustomerProfileService, HttpCustomerProfileService>(); // Provide the profile API service when a page requests ICustomerProfileService
 
 var app = builder.Build();
 

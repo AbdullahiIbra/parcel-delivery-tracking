@@ -23,7 +23,11 @@ public interface ShipmentService {
 
     List<DistributionCenterDto> listActiveCenters();
 
+    List<DistributionCenterDto> listAllCenters();
+
     ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request);
 
     ShipmentResponse updateStatus(String trackingNumber, String status);
+
+    DistributionCenterDto setCenterActive(int centerId, boolean active);
 }
