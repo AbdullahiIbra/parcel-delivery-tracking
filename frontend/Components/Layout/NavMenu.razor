@@ -66,7 +66,20 @@
                     </NavLink>
                     </div>
                 }
+                
+                @*only admins manage distribution centers*@
+                @if (auth.User.IsInRole("Administrator"))
+                {
                     <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/centers">
+                            <span class="bi bi-list-nested-nav-menu"
+                                  aria-hidden="true"></span>
+                            Distribution centres
+                        </NavLink>
+                    </div>
+                }
+                
+                <div class="nav-item px-3">
                     <NavLink class="nav-link" href="logout">
                         Log out
                     </NavLink>

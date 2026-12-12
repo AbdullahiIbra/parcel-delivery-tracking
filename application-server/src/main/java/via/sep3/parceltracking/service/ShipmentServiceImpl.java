@@ -26,7 +26,8 @@ import java.util.Objects;
 import java.util.Set;
 
 @Service
-public class ShipmentServiceImpl implements ShipmentService {
+public class ShipmentServiceImpl implements ShipmentService
+{
 
     private static final Map<String, Set<String>> NEXT = Map.of(
         "Registered", Set.of("In Transit"),
@@ -48,14 +49,16 @@ public class ShipmentServiceImpl implements ShipmentService {
         this.publisher = publisher;
     }
 
-    @Override
-    public ShipmentResponse create(CreateShipmentRequest request) {
+    @Override public ShipmentResponse create(CreateShipmentRequest request)
+    {
         return client.createShipment(request);
     }
 
-    @Override
-    public ShipmentResponse findById(String trackingNumber, CurrentUser currentUser) {
-        if (currentUser == null) {
+    @Override public ShipmentResponse findById(String trackingNumber,
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
             throw new UnauthorizedException("Authentication required");
         }
 
@@ -70,9 +73,11 @@ public class ShipmentServiceImpl implements ShipmentService {
         return findById(trackingNumber, currentUser).history();
     }
 
-    @Override
-    public List<ShipmentResponse> findMyShipments(CurrentUser currentUser) {
-        if (currentUser == null) {
+    @Override public List<ShipmentResponse> findMyShipments(
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
             throw new UnauthorizedException("Authentication required");
         }
 
@@ -85,14 +90,19 @@ public class ShipmentServiceImpl implements ShipmentService {
             .toList();
     }
 
-    @Override
-    public List<ShipmentResponse> search(String query, String status) {
+    @Override public List<ShipmentResponse> search(String query, String status)
+    {
         return client.searchShipments(query, status);
     }
 
-    @Override
-    public List<DistributionCenterDto> listActiveCenters() {
+    @Override public List<DistributionCenterDto> listActiveCenters()
+    {
         return client.listActiveCenters();
+    }
+
+    @Override public List<DistributionCenterDto> listAllCenters()
+    {
+        return client.listAllCenters();
     }
 
     @Override

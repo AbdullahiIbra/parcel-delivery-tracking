@@ -1,0 +1,93 @@
+@page "/admin/centers"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+@* Access: Routes.razor only renders this page for the Administrator role,
+   and Java's @RequireRoles(ADMINISTRATOR) rejects everyone else with 403. *@
+
+<PageTitle>Distribution centres</PageTitle>
+
+<h1>Distribution centres</h1>
+
+<p class="text-muted">
+    All distribution centres, including inactive ones.
+    Only active centres can be selected when employees record movements.
+</p>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading distribution centres...</p>
+}
+else if (centers.Count == 0 && string.IsNullOrWhiteSpace(errorMessage))
+{
+    @* Shown only when the call worked but returned no centres *@
+    <p>No distribution centres found.</p>
+}
+else if (centers.Count > 0)
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Status</th>
+                @* OPT02-T02/T03 will add an Actions column with the activate/deactivate toggle *@
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (DistributionCenterDto center in centers)
+            {
+                <tr>
+                    <td>@center.Id</td>
+                    <td>@center.Name</td>
+                    <td>
+                        @* Green badge for active, grey for inactive *@
+                        @if (center.Active)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Inactive</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DistributionCenterDto> centers = new();
+    private string errorMessage = "";
+    private bool isLoading = true;   // true from the start, so "Loading..." shows immediately
+
+    // Runs once when the page opens
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            centers = await ShipmentService.ListAllCentersAsync();
+        }
+        catch (Exception ex)
+        {
+            // CheckResponseAsync in HttpShipmentService already turned 401/403/502
+            // into friendly text, so ex.Message is safe to show
+            centers = new List<DistributionCenterDto>();
+            errorMessage = "Could not load distribution centres: " + ex.Message;
+        }
+        finally
+        {
+            // finally runs whether the call worked or failed, so loading always stops
+            isLoading = false;
+        }
+    }
+}

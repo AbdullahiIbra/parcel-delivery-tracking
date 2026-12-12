@@ -71,6 +71,12 @@
         {
             return "Customer";
         }
+        
+        //only admin may see all centres, including inactive enes
+        if (pageType == typeof(Pages.AdminCenters))
+        {
+            return "Administrator";
+        }
 
         // Other pages require login, without an additional role restriction.
         return null;

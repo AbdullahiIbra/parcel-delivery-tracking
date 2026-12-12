@@ -26,6 +26,10 @@ service ShipmentService {
   // Returns active centers in ID order
   rpc ListActiveCenters (ListActiveCentersRequest) returns (CenterListResponse);
 
+  //returns all centers active and inactive in ID order (admin list)
+  //java allows only admin to call it
+  rpc ListAllCenters (ListAllCentersRequest) returns (CenterListResponse);
+  
   // C# locks the shipment before checking its status and current center
   // INVALID_ARGUMENT: invalid input or an unknown or inactive center
   // NOT_FOUND: the shipment does not exist
@@ -78,9 +82,14 @@ message SearchShipmentsRequest {
 
 message ListActiveCentersRequest {}
 
+//empty request, RPC always returns every center
+message ListAllCentersRequest {}
+
 message CenterSummary {
   int32 id = 1;
   string name = 2;
+  //always true in ListActiveCenters, real state in ListAllCenters
+  bool is_active = 3;
 }
 
 message CenterListResponse {

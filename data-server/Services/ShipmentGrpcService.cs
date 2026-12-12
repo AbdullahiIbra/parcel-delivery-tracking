@@ -169,7 +169,24 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
         var centers = await database.DistributionCenters
             .Where(c => c.IsActive)
             .OrderBy(c => c.Id)
-            .Select(c => new CenterSummary { Id = c.Id, Name = c.Name })
+            .Select(c => new CenterSummary { Id = c.Id, Name = c.Name, IsActive = c.IsActive})
+            .ToListAsync(context.CancellationToken);
+
+        var response = new CenterListResponse();
+        response.Centers.AddRange(centers);
+        return response;
+    }
+    
+    //Admin list = every center, active + inactive
+    public override async Task<CenterListResponse> ListAllCenters(
+        ListAllCentersRequest request,
+        ServerCallContext context)
+    {
+        var centers = await database.DistributionCenters
+            .AsNoTracking() //read-only query, so EF doesnt need to track changes
+            .OrderBy(c => c.Id) //same order as the proto comment promises
+            //turn each db row (DistributionCenter) in to gRPC message (CenterSummary)
+            .Select(c => new CenterSummary { Id = c.Id, Name = c.Name, IsActive = c.IsActive })
             .ToListAsync(context.CancellationToken);
 
         var response = new CenterListResponse();
