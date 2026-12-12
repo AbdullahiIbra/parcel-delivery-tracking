@@ -66,9 +66,10 @@
             return "Employee";
         }
         
-        // Only customers can open their shipment list and personal profile.
+// Only customers can open their shipment list, personal profile, and notifications.
         if (pageType == typeof(Pages.MyShipments)
-            || pageType == typeof(Pages.CustomerProfile))
+            || pageType == typeof(Pages.CustomerProfile)
+            || pageType == typeof(Pages.Notifications))
         {
             return "Customer";
         }
