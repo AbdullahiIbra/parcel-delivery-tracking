@@ -170,6 +170,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
             .Where(c => c.IsActive)
             .OrderBy(c => c.Id)
             .Select(c => new CenterSummary { Id = c.Id, Name = c.Name, IsActive = c.IsActive})
+
             .ToListAsync(context.CancellationToken);
 
         var response = new CenterListResponse();
@@ -237,7 +238,7 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
                 {
                     //failed_precondition = 409 with message
                     throw new RpcException(new Status(StatusCode.FailedPrecondition,
-                        $"{center.Name} still has {shipmentsHere} shipment(s)." +
+                        $"{center.Name} still has {shipmentsHere} shipment(s). " + 
                         "Record their departure before deactivating it."));
                 }
             }
@@ -319,25 +320,38 @@ public class ShipmentGrpcService : ShipmentService.ShipmentServiceBase
 
     public override async Task<ShipmentResponse> UpdateShipmentStatus(
         UpdateShipmentStatusRequest request,
-        ServerCallContext context)
-    {
+        ServerCallContext context){
         var token = context.CancellationToken;
         await using var transaction = await database.Database.BeginTransactionAsync(token);
         var shipment = await LoadShipmentForUpdate(request.TrackingNumber, token);
 
         ValidateStatusTransition(shipment, request.Status);
 
+        string oldStatus = shipment.Status;
         shipment.Status = request.Status;
 
-        shipment.History.Add(new StatusHistory
-        {
+        DateTime timestamp = DateTime.UtcNow;
+        timestamp = timestamp.AddTicks(-(timestamp.Ticks % TimeSpan.TicksPerMicrosecond));
+
+        var savedEvent = new StatusHistory{
             Status = shipment.Status,
-            Timestamp = DateTime.UtcNow
-        });
+            Timestamp = timestamp
+        };
+
+        shipment.History.Add(savedEvent);
 
         await database.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
-        return ToResponse(shipment);
+
+        var response = ToResponse(shipment);
+        response.SavedStatusChange = new SavedStatusChange{
+            ShipmentId = shipment.Id,
+            TrackingEventId = savedEvent.Id,
+            OldStatus = oldStatus,
+            OccurredAt = savedEvent.Timestamp.ToString("O")
+        };
+
+        return response;
     }
 
     public static void ValidateStatusTransition(Shipment shipment, string status)

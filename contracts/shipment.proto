@@ -151,6 +151,13 @@ message ShipmentResponse {
   // Chronologically ordered status history (oldest -> latest)
   repeated StatusHistoryEntry history = 14;
   optional int32 current_center_id = 15;
+  SavedStatusChange saved_status_change = 16;
+}
+message SavedStatusChange {
+  int32 shipment_id = 1;
+  int32 tracking_event_id = 2;
+  string old_status = 3;
+  string occurred_at = 4;
 }
 
 message ShipmentListResponse {
