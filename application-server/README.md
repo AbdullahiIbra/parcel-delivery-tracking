@@ -102,6 +102,7 @@ All 9 tests passed, including the existing context test.
 Shipment checks use real C# and PostgreSQL. Failure checks use a test gRPC server. An extra SQL check confirmed the saved history. No fixes were needed.
 
 
+
 ## Customer profile — OPT03-T01 / US-03
 
 Authenticated Customers can view and update their own profile.
@@ -145,3 +146,20 @@ Validation:
 - Existing customer shipment listing and tracking were checked after
   the profile email change.
 - These checks do not constitute a complete HTTP/database security test.
+
+## RabbitMQ
+
+Start RabbitMQ from the repository root:
+
+docker compose up -d
+docker compose exec rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+
+Events are published after a status change is saved successfully.
+Rejected updates do not publish any events.
+
+The publisher uses broker confirmations and up to three retries.
+
+There is no outbox. If publishing fails or the server crashes between
+saving and publishing, the status stays saved but the notification
+may be lost. Retries may also produce duplicate events with the same ID.
+
