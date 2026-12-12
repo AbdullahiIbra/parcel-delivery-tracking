@@ -67,7 +67,8 @@
         }
         
         //my shipments show sonly the logged-in customer's own parcels, so only customers may open it
-        if (pageType == typeof(Pages.MyShipments))
+        if (pageType == typeof(Pages.MyShipments)
+            || pageType == typeof(Pages.Notifications))
         {
             return "Customer";
         }

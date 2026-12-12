@@ -31,5 +31,6 @@ if (app.Environment.IsDevelopment())
 app.MapGrpcService<ShipmentGrpcService>();
 app.MapGrpcService<AccountGrpcService>();
 app.MapGrpcService<SessionGrpcService>();
+app.MapGrpcService<NotificationGrpcService>();
 
 await app.RunAsync();

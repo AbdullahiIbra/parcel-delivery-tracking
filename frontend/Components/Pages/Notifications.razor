@@ -1,0 +1,85 @@
+@page "/notifications"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject ICustomerNotificationService NotificationService
+
+<PageTitle>Notifications</PageTitle>
+
+<h1>Notifications</h1>
+
+<button type="button" class="btn btn-outline-secondary mb-3"
+        disabled="@isLoading" @onclick="LoadAsync">
+    @(isLoading ? "Loading..." : "Refresh")
+</button>
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+else if (!isLoading && notifications.Count == 0)
+{
+    <p>You have no notifications yet.</p>
+}
+else if (notifications.Count > 0)
+{
+    <ul class="list-group">
+        @foreach (NotificationDto notification in notifications)
+        {
+            <li class="list-group-item">
+                @* Link straight to the tracking page for this parcel *@
+                <a href="track-shipment/@notification.TrackingNumber">@notification.TrackingNumber</a>
+                changed from <strong>@notification.OldStatus</strong>
+                to <strong>@notification.NewStatus</strong>
+                <div class="text-muted small">@FormatTime(notification.OccurredAt)</div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private List<NotificationDto> notifications = new();
+    private string errorMessage = "";
+    private bool isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            var result = await NotificationService.GetMyNotificationsAsync();
+
+            if (result.IsSuccess && result.Value is { } loaded)
+            {
+                notifications = loaded;
+            }
+            else
+            {
+                notifications = new();
+                errorMessage = result.StatusCode switch
+                {
+                    401 => "Your session has expired. Please log in again.",
+                    403 => "Only customers have notifications.",
+                    _ => "Your notifications could not be loaded. Please try again later."
+                };
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Same date format as the tracking page, shown in local time
+    private static string FormatTime(string raw) =>
+        DateTimeOffset.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out DateTimeOffset parsed)
+            ? parsed.ToLocalTime().ToString("dd-MM-yyyy HH:mm")
+            : raw;
+}

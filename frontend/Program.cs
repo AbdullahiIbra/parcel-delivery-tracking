@@ -23,6 +23,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(provider =>
 builder.Services.AddScoped<IShipmentService, HttpShipmentService>();
 builder.Services.AddScoped<ApiClient>(); //shared REST sender
 builder.Services.AddScoped<IAuthService, HttpAuthService>(); //registration (later login/logout)
+builder.Services.AddScoped<ICustomerNotificationService, HttpCustomerNotificationService>(); //customer inbox
 
 var app = builder.Build();
 
