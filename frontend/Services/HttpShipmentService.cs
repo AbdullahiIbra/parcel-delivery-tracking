@@ -148,6 +148,39 @@ public class HttpShipmentService : IShipmentService
         return centers ?? new List<DistributionCenterDto>();
     }
 
+    public async Task<List<DistributionCenterDto>> ListAllCentersAsync()
+    {
+        //javas @RequiredRole (admin) decides access, not the frontend
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Get,
+            "api/admin/distribution-centers",
+            requiresAuthentication: true);
+        
+        //401, 403, 502
+        await CheckResponseAsync(response);
+
+        List<DistributionCenterDto>? centers =
+            await response.Content.ReadFromJsonAsync<List<DistributionCenterDto>>();
+        
+        //empty or null  body becomes an empty list, so the page never gets null
+        return centers ?? new List<DistributionCenterDto>();
+    }
+
+    public async Task<DistributionCenterDto> SetCenterActiveAsync(int centerId, bool active)
+    {
+        using HttpResponseMessage response = await apiClient.SendAsync(
+            HttpMethod.Patch,
+            $"api/admin/distribution-centers/{centerId}",
+            new { active }, //becomes the JSON body
+            requiresAuthentication: true);
+        
+        //409 parcels still at the center, and 404 show javas detail message
+        await CheckResponseAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<DistributionCenterDto>()
+               ?? throw new InvalidOperationException("The server returned an empty center response");
+    }
+
     public async Task<ShipmentDto> RecordMovementAsync(
         string trackingNumber,
         RecordMovementRequest request)

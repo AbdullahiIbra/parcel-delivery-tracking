@@ -17,6 +17,8 @@ import via.sep3.parceltracking.dto.CreateEmployeeRequest;
 import via.sep3.parceltracking.dto.NewUser;
 import via.sep3.parceltracking.dto.UpdateAccountRequest;
 import via.sep3.parceltracking.dto.UserRecord;
+import via.sep3.parceltracking.dto.CustomerProfileResponse;
+import via.sep3.parceltracking.dto.UpdateCustomerProfileRequest;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -28,8 +30,8 @@ public class GrpcUserDataClient {
     private final AccountServiceGrpc.AccountServiceBlockingStub stub;
 
     public GrpcUserDataClient(
-            @Value("${grpc.server.host:localhost}") String host,
-            @Value("${grpc.server.port:5187}") int port) {
+        @Value("${grpc.server.host:localhost}") String host,
+        @Value("${grpc.server.port:5187}") int port) {
 
         channel = ManagedChannelBuilder.forAddress(host, port)
             .usePlaintext()
@@ -158,6 +160,61 @@ public class GrpcUserDataClient {
     }
 
     private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    public CustomerProfileResponse getCustomerProfile(int userId) {
+        account.GetCustomerProfileRequest request =
+            account.GetCustomerProfileRequest.newBuilder()
+                .setUserId(userId)
+                .build();
+
+        account.CustomerProfileResponse response = stub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .getCustomerProfile(request);
+
+        return toProfileResponse(response);
+    }
+
+    public CustomerProfileResponse updateCustomerProfile(
+        int userId,
+        UpdateCustomerProfileRequest input) {
+
+        account.UpdateCustomerProfileRequest request =
+            account.UpdateCustomerProfileRequest.newBuilder()
+                .setUserId(userId)
+                .setFullName(input.fullName())
+                .setEmail(input.email())
+                .setPhoneNumber(emptyIfNull(input.phoneNumber()))
+                .setContactStreet(emptyIfNull(input.contactStreet()))
+                .setContactPostalCode(emptyIfNull(input.contactPostalCode()))
+                .setContactCity(emptyIfNull(input.contactCity()))
+                .setContactCountry(emptyIfNull(input.contactCountry()))
+                .build();
+
+        account.CustomerProfileResponse response = stub
+            .withDeadlineAfter(5, TimeUnit.SECONDS)
+            .updateCustomerProfile(request);
+
+        return toProfileResponse(response);
+    }
+
+    private static CustomerProfileResponse toProfileResponse(
+        account.CustomerProfileResponse response) {
+
+        return new CustomerProfileResponse(
+            response.getId(),
+            response.getFullName(),
+            response.getEmail(),
+            response.getPhoneNumber(),
+            response.getContactStreet(),
+            response.getContactPostalCode(),
+            response.getContactCity(),
+            response.getContactCountry()
+        );
+    }
+
+    private static String emptyIfNull(String value) {
         return value == null ? "" : value;
     }
 

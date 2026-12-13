@@ -39,7 +39,7 @@
                             Register shipment
                         </NavLink>
                     </div>
-                    
+
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="update-status">
                             <span class="bi bi-plus-square-fill-nav-menu"
@@ -57,24 +57,50 @@
                     </div>
                 }
 
-                @* Only customers have their own shipment list. *@
+                @* Only customers see their shipment list and personal profile. *@
                 @if (auth.User.IsInRole("Customer"))
                 {
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="my-shipments">
-                            <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span>
+                            <span class="bi bi-list-nested-nav-menu"
+                                  aria-hidden="true"></span>
                             My shipments
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="profile">
+                            <span class="bi bi-list-nested-nav-menu"
+                                  aria-hidden="true"></span>
+                            My profile
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="notifications">
+                            <span class="bi bi-list-nested-nav-menu"
+                                  aria-hidden="true"></span>
+                            Notifications
                         </NavLink>
                     </div>
                 }
 
-                @* Only administrators see user & employee account management. *@
+                @* Only administrators manage accounts and distribution centers. *@
                 @if (auth.User.IsInRole("Administrator"))
                 {
                     <div class="nav-item px-3">
                         <NavLink class="nav-link" href="admin/users">
-                            <span class="bi bi-person-lines-fill-nav-menu" aria-hidden="true"></span>
+                            <span class="bi bi-person-lines-fill-nav-menu"
+                                  aria-hidden="true"></span>
                             Manage accounts
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="admin/centers">
+                            <span class="bi bi-list-nested-nav-menu"
+                                  aria-hidden="true"></span>
+                            Distribution centres
                         </NavLink>
                     </div>
                 }

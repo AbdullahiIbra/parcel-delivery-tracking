@@ -1,0 +1,238 @@
+@page "/profile"
+@using Microsoft.AspNetCore.Components.Forms
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject ICustomerProfileService ProfileService
+@inject SessionAuthStateProvider AuthState
+
+<PageTitle>My profile</PageTitle>
+
+<h1>My profile</h1>
+
+@if (!string.IsNullOrEmpty(successMessage))
+{
+    <div class="alert alert-success" role="status">@successMessage</div>
+}
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+
+@if (isLoading)
+{
+    <p role="status">Loading your saved profile...</p>
+}
+
+<button type="button"
+        class="btn btn-outline-secondary mb-3"
+        disabled="@IsBusy"
+        @onclick="LoadProfileAsync">
+    Reload saved profile
+</button>
+
+<p class="text-muted">
+    Reloading replaces any unsaved edits with your saved information.
+</p>
+
+@if (isLoaded)
+{
+    <EditForm Model="form"
+              OnValidSubmit="SaveAsync"
+              @key="form">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        @* Prevent changes during requests or an unconfirmed save. *@
+        <fieldset disabled="@(IsBusy || saveUnconfirmed)">
+            <div class="mb-3">
+                <label for="profile-name" class="form-label">Full name</label>
+                <InputText id="profile-name"
+                           class="form-control"
+                           @bind-Value="form.FullName" />
+                <ValidationMessage For="@(() => form.FullName)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-email" class="form-label">Email</label>
+                <InputText id="profile-email"
+                           type="email"
+                           class="form-control"
+                           @bind-Value="form.Email" />
+                <ValidationMessage For="@(() => form.Email)" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-phone" class="form-label">
+                    Phone number (optional)
+                </label>
+                <InputText id="profile-phone"
+                           type="tel"
+                           class="form-control"
+                           @bind-Value="form.PhoneNumber" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-street" class="form-label">
+                    Street address (optional)
+                </label>
+                <InputText id="profile-street"
+                           class="form-control"
+                           @bind-Value="form.ContactStreet" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-postal" class="form-label">
+                    Postal code (optional)
+                </label>
+                <InputText id="profile-postal"
+                           class="form-control"
+                           @bind-Value="form.ContactPostalCode" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-city" class="form-label">
+                    City (optional)
+                </label>
+                <InputText id="profile-city"
+                           class="form-control"
+                           @bind-Value="form.ContactCity" />
+            </div>
+
+            <div class="mb-3">
+                <label for="profile-country" class="form-label">
+                    Country (optional)
+                </label>
+                <InputText id="profile-country"
+                           class="form-control"
+                           @bind-Value="form.ContactCountry" />
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                @(isSaving ? "Saving..." : "Save profile")
+            </button>
+        </fieldset>
+    </EditForm>
+}
+
+@code {
+    private UpdateCustomerProfileDto form = new();
+    private bool isLoaded;
+    private bool isLoading;
+    private bool isSaving;
+    private bool saveUnconfirmed;
+    private string successMessage = "";
+    private string errorMessage = "";
+
+    private bool IsBusy => isLoading || isSaving;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            var result = await ProfileService.GetAsync();
+
+            if (result.IsSuccess && result.Value is { } profile)
+            {
+                // Use a fresh model so old validation messages are removed.
+                SetForm(profile);
+                // Keep the local display identity aligned with the saved account.
+                AuthState.RefreshCustomerProfile(profile);
+                isLoaded = true;
+                saveUnconfirmed = false;
+            }
+            else
+            {
+                errorMessage = DescribeFailure(result.StatusCode);
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (IsBusy || !isLoaded || saveUnconfirmed)
+        {
+            return;
+        }
+
+        isSaving = true;
+        errorMessage = "";
+        successMessage = "";
+
+        try
+        {
+            var result = await ProfileService.UpdateAsync(form);
+
+            if (result.IsSuccess && result.Value is { } profile)
+            {
+                // Display the normalized values actually returned after saving.
+                SetForm(profile);
+                // Keep the local display identity aligned with the saved account.
+                AuthState.RefreshCustomerProfile(profile);
+                successMessage = "Your profile has been saved.";
+            }
+            else if (result.StatusCode is 400 or 401 or 403 or 404 or 409)
+            {
+                // These responses explicitly reject the operation.
+                errorMessage = DescribeFailure(result.StatusCode);
+            }
+            else
+            {
+                // A timeout or unreadable response can happen after a commit.
+                // Reload saved data before allowing another write.
+                saveUnconfirmed = true;
+                errorMessage =
+                    "The save result could not be confirmed. " +
+                    "Select Reload saved profile and check the saved values " +
+                    "before editing again.";
+            }
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void SetForm(CustomerProfileDto profile)
+    {
+        // Copy only editable fields; account identity comes from the session.
+        form = new UpdateCustomerProfileDto
+        {
+            FullName = profile.FullName,
+            Email = profile.Email,
+            PhoneNumber = profile.PhoneNumber,
+            ContactStreet = profile.ContactStreet,
+            ContactPostalCode = profile.ContactPostalCode,
+            ContactCity = profile.ContactCity,
+            ContactCountry = profile.ContactCountry
+        };
+    }
+
+    private static string DescribeFailure(int statusCode) => statusCode switch
+    {
+        400 => "Please check your profile information.",
+        401 => "Your session has expired. Please log in again.",
+        403 => "Only customers can use this page.",
+        404 => "Your active customer profile could not be found.",
+        409 => "That email address is already registered.",
+        _ => "Your profile could not be loaded. Please try again later."
+    };
+}

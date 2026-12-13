@@ -1,0 +1,150 @@
+@page "/admin/centers"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+@* Access: Routes.razor only renders this page for the Administrator role,
+   and Java's @RequireRoles(ADMINISTRATOR) rejects everyone else with 403. *@
+
+<PageTitle>Distribution centres</PageTitle>
+
+<h1>Distribution centres</h1>
+
+<p class="text-muted">
+    All distribution centres, including inactive ones.
+    Only active centres can be selected when employees record movements.
+</p>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success" role="alert">
+        @successMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading distribution centres...</p>
+}
+else if (centers.Count == 0 && string.IsNullOrWhiteSpace(errorMessage))
+{
+    @* Shown only when the call worked but returned no centres *@
+    <p>No distribution centres found.</p>
+}
+else if (centers.Count > 0)
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Name</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (DistributionCenterDto center in centers)
+            {
+                <tr>
+                    <td>@center.Id</td>
+                    <td>@center.Name</td>
+                    <td>
+                        @* Green badge for active, grey for inactive *@
+                        @if (center.Active)
+                        {
+                            <span class="badge bg-success">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Inactive</span>
+                        }
+                    </td>
+                    <td>
+                        @* One button that does the opposite of the current state *@
+                        <button type="button"
+                                class="btn btn-sm @(center.Active ? "btn-outline-danger" : "btn-outline-success")"
+                                disabled="@(updatingCenterId != null)"
+                                @onclick="() => ToggleAsync(center)">
+                            @if (updatingCenterId == center.Id)
+                            {
+                                <span>Saving...</span>
+                            }
+                            else
+                            {
+                                @(center.Active ? "Deactivate" : "Activate")
+                            }
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DistributionCenterDto> centers = new();
+    private string errorMessage = "";
+    private string successMessage = "";
+    private int? updatingCenterId;   // the centre being saved right now; null = nothing in progress
+    private bool isLoading = true;   // true from the start, so "Loading..." shows immediately
+
+    // Runs once when the page opens
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            centers = await ShipmentService.ListAllCentersAsync();
+        }
+        catch (Exception ex)
+        {
+            // CheckResponseAsync in HttpShipmentService already turned 401/403/502
+            // into friendly text, so ex.Message is safe to show
+            centers = new List<DistributionCenterDto>();
+            errorMessage = "Could not load distribution centres: " + ex.Message;
+        }
+        finally
+        {
+            // finally runs whether the call worked or failed, so loading always stops
+            isLoading = false;
+        }
+    }
+    
+    private async Task ToggleAsync(DistributionCenterDto center)
+    {
+        if (updatingCenterId != null)
+        {
+            return;   // ignore extra clicks while one save is running
+        }
+
+        successMessage = "";
+        errorMessage = "";
+        updatingCenterId = center.Id;   // disables all buttons, shows "Saving..." on this row
+
+        try
+        {
+            // Ask for the opposite of the current state
+            DistributionCenterDto updated =
+                await ShipmentService.SetCenterActiveAsync(center.Id, !center.Active);
+
+            // Show the state the server saved, not what we assumed
+            center.Active = updated.Active;
+            successMessage = $"{updated.Name} is now {(updated.Active ? "active" : "inactive")}.";
+        }
+        catch (Exception ex)
+        {
+            // e.g. 409: "Aalborg still has 1 shipment(s). Record their departure before deactivating it."
+            errorMessage = "Could not update center: " + ex.Message;
+        }
+        finally
+        {
+            updatingCenterId = null;   // buttons work again
+        }
+    }
+}

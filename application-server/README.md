@@ -100,3 +100,69 @@ All 9 tests passed, including the existing context test.
 | Unavailable service | 502 with UNAVAILABLE | Pass |
 
 Shipment checks use real C# and PostgreSQL. Failure checks use a test gRPC server. An extra SQL check confirmed the saved history. No fixes were needed.
+
+
+
+## Customer profile — OPT03-T01 / US-03
+
+Authenticated Customers can view and update their own profile.
+
+- GET /api/profile returns the saved profile.
+- PUT /api/profile replaces the editable profile fields.
+- Both endpoints require an Authorization: Bearer session token.
+- Java derives the account ID from the validated session.
+- Employees and Administrators cannot use these endpoints.
+
+Editable fields:
+fullName, email, phoneNumber, contactStreet, contactPostalCode,
+contactCity, contactCountry.
+
+Name and email are required. Contact fields are optional; empty values
+clear them. Email is normalized and must remain unique.
+
+Contact-field limits are 30 characters for phone, 200 for street,
+20 for postal code, and 100 each for city and country.
+
+Profile updates do not change passwords, roles, account status or
+existing shipment snapshots. Shipments remain associated by customer ID.
+After changing email, use the new email with the existing password to log in.
+
+Responses:
+- 200: profile returned or saved.
+- 400: invalid input.
+- 401: missing or invalid session.
+- 403: wrong role.
+- 404: active customer profile unavailable.
+- 409: email already registered.
+- 502: downstream data-service failure; a write may already have saved.
+
+Frontend:
+Customers open My profile from the navigation menu. After an uncertain
+save, editing is blocked until saved data is reloaded.
+
+Validation:
+- CustomerProfileServiceTest covers session-derived account IDs,
+  rejection of Employee/Administrator roles and anonymous requests.
+- Manual checks passed for loading, saving, reloading, clearing optional
+  fields, invalid input, duplicate email, login after email change,
+  role-restricted page access and recovery after Java is unavailable.
+- Existing customer shipment listing and tracking were checked after
+  the profile email change.
+- These checks do not constitute a complete HTTP/database security test.
+
+## RabbitMQ
+
+Start RabbitMQ from the repository root:
+
+docker compose up -d
+docker compose exec rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
+
+Events are published after a status change is saved successfully.
+Rejected updates do not publish any events.
+
+The publisher uses broker confirmations and up to three retries.
+
+There is no outbox. If publishing fails or the server crashes between
+saving and publishing, the status stays saved but the notification
+may be lost. Retries may also produce duplicate events with the same ID.
+

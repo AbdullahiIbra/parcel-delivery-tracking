@@ -13,6 +13,10 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleNotFound(ShipmentNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
     }
+    @ExceptionHandler(CenterNotFoundException.class)
+    public ProblemDetail handleCenterNotFound(CenterNotFoundException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
 
     @ExceptionHandler(InvalidTransitionException.class)
     public ProblemDetail handleInvalidTransition(InvalidTransitionException exception) {
@@ -68,5 +72,16 @@ public class GlobalExceptionHandler {
                     HttpStatus.BAD_GATEWAY,
                     "Data server unavailable: " + exception.getStatus().getCode());
         };
+    }
+
+    // Return the same ProblemDetail format used by other REST errors.
+    @ExceptionHandler(CustomerProfileNotFoundException.class)
+    public ProblemDetail handleProfileNotFound(
+        CustomerProfileNotFoundException exception) {
+
+        return ProblemDetail.forStatusAndDetail(
+            HttpStatus.NOT_FOUND,
+            exception.getMessage()
+        );
     }
 }

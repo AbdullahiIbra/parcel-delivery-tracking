@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ParcelDeliveryTracking.DataServer.Data;
+using ParcelDeliveryTracking.DataServer.Messaging;
 using ParcelDeliveryTracking.DataServer.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddSingleton<PasswordHasher<string>>();
 builder.Services.AddGrpc();
+//starts the RabbitMq consumer together with the data server
+builder.Services.AddHostedService<NotificationConsumer>();
 
 var app = builder.Build();
 
@@ -28,5 +31,6 @@ if (app.Environment.IsDevelopment())
 app.MapGrpcService<ShipmentGrpcService>();
 app.MapGrpcService<AccountGrpcService>();
 app.MapGrpcService<SessionGrpcService>();
+app.MapGrpcService<NotificationGrpcService>();
 
 await app.RunAsync();

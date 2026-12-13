@@ -5,6 +5,12 @@ option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
 
 package account;
 
+// Java forwards input unchanged; C# validates it and checks credentials
+// Java uses a 5 second deadline per call with no automatic retries
+// Java maps INVALID_ARGUMENT to REST 400 and ALREADY_EXISTS to REST 409.
+// Login maps UNAUTHENTICATED to REST 401.
+// Profile calls map NOT_FOUND to REST 404.
+// Other downstream failures map to REST 502
 service AccountService {
   rpc RegisterCustomer (RegisterCustomerRequest) returns (AccountResponse);
   rpc Login (LoginRequest) returns (AccountResponse);
@@ -16,6 +22,18 @@ service AccountService {
   rpc CreateEmployeeAccount (CreateEmployeeAccountRequest) returns (AccountDetailResponse);
   rpc UpdateAccount (UpdateAccountRequest) returns (AccountDetailResponse);
   rpc DeactivateAccount (DeactivateAccountRequest) returns (AccountDetailResponse);
+
+  // Internal call: Java derives user_id from the authenticated Customer session.
+  // C# requires an active Customer account.
+  // INVALID_ARGUMENT -> REST 400; NOT_FOUND -> REST 404.
+  rpc GetCustomerProfile (GetCustomerProfileRequest)
+      returns (CustomerProfileResponse);
+
+  // Replaces editable profile fields only; no password, role or status changes.
+  // INVALID_ARGUMENT -> REST 400; NOT_FOUND -> REST 404;
+  // ALREADY_EXISTS (duplicate email) -> REST 409.
+  rpc UpdateCustomerProfile (UpdateCustomerProfileRequest)
+      returns (CustomerProfileResponse);
 }
 
 message RegisterCustomerRequest {
@@ -90,4 +108,35 @@ message AccountDetailResponse {
 
 message AccountListResponse {
   repeated AccountDetailResponse accounts = 1;
+}
+
+message GetCustomerProfileRequest {
+  int32 user_id = 1;
+}
+
+message UpdateCustomerProfileRequest {
+  // Supplied by Java from the session, never from the browser's form.
+  int32 user_id = 1;
+
+  // Required; use existing name and email validation rules.
+  string full_name = 2;
+  string email = 3;
+
+  // Optional contact fields; empty strings clear existing values.
+  string phone_number = 4;
+  string contact_street = 5;
+  string contact_postal_code = 6;
+  string contact_city = 7;
+  string contact_country = 8;
+}
+
+message CustomerProfileResponse {
+  int32 id = 1;
+  string full_name = 2;
+  string email = 3;
+  string phone_number = 4;
+  string contact_street = 5;
+  string contact_postal_code = 6;
+  string contact_city = 7;
+  string contact_country = 8;
 }

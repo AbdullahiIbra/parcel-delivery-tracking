@@ -18,10 +18,12 @@ import via.sep3.parceltracking.dto.DistributionCenterDto;
 import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
 import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
+import via.sep3.parceltracking.exception.CenterNotFoundException;
 import via.sep3.parceltracking.exception.ShipmentNotFoundException;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import shipment.SavedStatusChange;
 
 @Component
 public class GrpcShipmentDataClient {
@@ -127,9 +129,52 @@ public class GrpcShipmentDataClient {
         return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
                 .listActiveCenters(shipment.ListActiveCentersRequest.getDefaultInstance())
                 .getCentersList().stream()
-                .map(center -> new DistributionCenterDto(center.getId(), center.getName()))
+                .map(GrpcShipmentDataClient::convertCenter)
                 .toList();
     }
+
+    //Admin list: all centers, active and inactive
+    //gRPC errors are not caught here & GlobalExceptionHandler turns them into 502 response
+    public List<DistributionCenterDto> listAllCenters()
+    {
+        return stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+            .listAllCenters(shipment.ListAllCentersRequest.getDefaultInstance())
+            .getCentersList().stream()
+            .map(GrpcShipmentDataClient::convertCenter)
+            .toList();
+    }
+
+    public DistributionCenterDto setCenterActive(int centerId, boolean active) {
+        try {
+            shipment.CenterSummary center = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .setCenterActive(shipment.SetCenterActiveRequest.newBuilder()
+                    .setCenterId(centerId)
+                    .setIsActive(active)
+                    .build());
+            return convertCenter(center);   // same conversion as the lists
+        } catch (StatusRuntimeException exception) {
+            Status.Code code = exception.getStatus().getCode();
+            if (code == Status.Code.NOT_FOUND) {
+                throw new CenterNotFoundException(centerId);   // -> 404 "Distribution center not found"
+            }
+            if (code == Status.Code.INVALID_ARGUMENT) {
+                String description = exception.getStatus().getDescription();
+                throw new IllegalArgumentException(   // -> 400 with C#'s message
+                    description == null || description.isBlank() ? "Invalid request data" : description);
+            }
+            // FAILED_PRECONDITION (parcels still at the centre) and everything else go to
+            // GlobalExceptionHandler: 409 with C#'s message, or 502 for timeouts/unavailable
+            throw exception;
+        }
+    }
+
+    //Turns one gRPC message (CreateSummary) into DTO the REST API returns
+    //proto field is_active becomes getIsActive()
+    private static DistributionCenterDto convertCenter(shipment.CenterSummary center)
+    {
+        return new DistributionCenterDto(center.getId(), center.getName(), center.getIsActive());
+    }
+
 
     public ShipmentResponse recordMovement(String trackingNumber, RecordMovementRequest request) {
         try {
@@ -144,13 +189,24 @@ public class GrpcShipmentDataClient {
         }
     }
 
-    public ShipmentResponse updateShipmentStatus(String trackingNumber, String status) {
+    public record StatusUpdateResult(
+        ShipmentResponse shipment,
+        SavedStatusChange savedStatusChange
+    ) {}
+
+    public StatusUpdateResult updateShipmentStatus(String trackingNumber, String status) {
         try {
-            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .updateShipmentStatus(shipment.UpdateShipmentStatusRequest.newBuilder()
-                            .setTrackingNumber(trackingNumber)
-                            .setStatus(status)
-                            .build()));
+            var response = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .updateShipmentStatus(shipment.UpdateShipmentStatusRequest.newBuilder()
+                    .setTrackingNumber(trackingNumber)
+                    .setStatus(status)
+                    .build());
+
+            return new StatusUpdateResult(
+                convert(response),
+                response.hasSavedStatusChange()
+                    ? response.getSavedStatusChange()
+                    : null);
         } catch (StatusRuntimeException exception) {
             throw translateError(exception, trackingNumber);
         }
