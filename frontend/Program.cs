@@ -21,6 +21,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(provider =>
     provider.GetRequiredService<SessionAuthStateProvider>());
 
 builder.Services.AddScoped<IShipmentService, HttpShipmentService>();
+builder.Services.AddScoped<IAdminAccountService, HttpAdminAccountService>();
 builder.Services.AddScoped<ApiClient>(); //shared REST sender
 builder.Services.AddScoped<IAuthService, HttpAuthService>(); //registration (later login/logout)
 builder.Services.AddScoped<ICustomerNotificationService, HttpCustomerNotificationService>(); //customer inbox

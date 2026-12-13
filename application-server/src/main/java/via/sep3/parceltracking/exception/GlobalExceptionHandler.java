@@ -45,21 +45,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(StatusRuntimeException.class)
     public ProblemDetail handleGrpcError(StatusRuntimeException exception) {
+        String desc = exception.getStatus().getDescription();
         return switch (exception.getStatus().getCode()) {
             case INVALID_ARGUMENT ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid request data");
+                    desc != null && !desc.isBlank() ? desc : "Invalid request data");
+            case NOT_FOUND ->
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.NOT_FOUND,
+                    desc != null && !desc.isBlank() ? desc : "Account not found");
             case UNAUTHENTICATED ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.UNAUTHORIZED,
-                    "Invalid email or password");
+                    desc != null && !desc.isBlank() ? desc : "Invalid email or password");
             case FAILED_PRECONDITION ->
-                ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getStatus().getDescription());
+                ProblemDetail.forStatusAndDetail(
+                    HttpStatus.CONFLICT,
+                    desc != null && !desc.isBlank() ? desc : "Action conflicts with current state");
             case ALREADY_EXISTS ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.CONFLICT,
-                    "Email is already registered");
+                    desc != null && !desc.isBlank() ? desc : "Email is already registered");
             default ->
                 ProblemDetail.forStatusAndDetail(
                     HttpStatus.BAD_GATEWAY,

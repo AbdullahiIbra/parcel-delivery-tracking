@@ -65,17 +65,18 @@
         {
             return "Employee";
         }
-        
-// Only customers can open their shipment list, personal profile, and notifications.
+
+        // Only customers can open their shipment list, personal profile, and notifications.
         if (pageType == typeof(Pages.MyShipments)
             || pageType == typeof(Pages.CustomerProfile)
             || pageType == typeof(Pages.Notifications))
         {
             return "Customer";
         }
-        
-        //only admin may see all centres, including inactive enes
-        if (pageType == typeof(Pages.AdminCenters))
+
+        // Only administrators can manage distribution centers and accounts.
+        if (pageType == typeof(Pages.AdminCenters)
+            || pageType == typeof(Pages.AdminAccounts))
         {
             return "Administrator";
         }
