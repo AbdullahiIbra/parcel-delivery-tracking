@@ -44,7 +44,7 @@
                 <p class="mb-1"><strong>Sender:</strong> @shipment.Sender</p>
                 <p class="mb-1"><strong>Recipient:</strong> @shipment.Recipient</p>
                 <p class="mb-0">
-                    <strong>Current location:</strong> @FormatCenterLocation(shipment.CurrentCenterId)
+                    <strong>Current location:</strong> @FormatCenterLocation(shipment.CurrentCenterId, shipment.Status)
                 </p>
             </div>
         </div>
@@ -307,11 +307,17 @@
         }
     }
 
-    private string FormatCenterLocation(int? centerId)
+    private string FormatCenterLocation(int? centerId, string? status = null)
     {
         if (!centerId.HasValue)
         {
-            return "In transit / not at a center";
+            return status switch
+            {
+                "Registered" => "Not at a center",
+                "Out for Delivery" => "Out for delivery",
+                "Delivered" => "Delivered",
+                _ => "In transit / not at a center"
+            };
         }
 
         return centerNamesById.TryGetValue(centerId.Value, out string? name)
