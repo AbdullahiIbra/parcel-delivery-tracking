@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+option java_multiple_files =true;
+option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
+
+package notification;
+
+//internal data-server service for customer inbox
+//java enforces authentication and the customer role and passes the customerIS from the session, never from browser
+//java uses a 5 sec deadlice per call with no automatic retiers
+//INVALID_ARGUMENT -> REST 400; other errors -> 502
+service NotificationService {
+  //returns customer's notifications, newest frist
+  //a customer with no notification gets an empy list, not error
+  //INVALID_ARGUMENT = cusotmer_id is not positive
+  rpc ListCustomerNotifications (ListCustomerNotificationsRequest) returns (NotificationListResponse);
+} 
+
+message ListCustomerNotificationsRequest {
+  int32 customer_id = 1;
+}
+
+//one inbox row, called NotificationItem so it doesnt clash witht he C# entitiy clas Models.Notication
+message NotificationItem {
+  int32 id = 1;
+  //32 lowercase hexa chracters
+  string tracking_number = 2;
+  //registered, In Transit, Out for Delivery or Delivered
+  string old_status = 3;
+  string new_status = 4;
+  //whenthe status changed
+  string occurred_at = 5;
+}
+
+message NotificationListResponse {
+  repeated NotificationItem notifications = 1;
+}

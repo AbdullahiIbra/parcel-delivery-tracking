@@ -1,0 +1,78 @@
+@page "/my-shipments"
+@using ParcelDeliveryTracking.Frontend.DTOs
+@using ParcelDeliveryTracking.Frontend.Services
+@inject IShipmentService ShipmentService
+
+<PageTitle>My shipments</PageTitle>
+
+<h1>My shipments</h1>
+
+@if (loading)
+{
+    <p>Loading...</p>
+}
+else if (errorMessage != "")
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (shipments.Count == 0)
+{
+    @* Empty state required by the acceptance criteria *@
+    <div class="alert alert-info">You don't have any shipments yet.</div>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Tracking number</th>
+                <th>Sender</th>
+                <th>Recipient</th>
+                <th>Status</th>
+                <th>Created</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ShipmentDto shipment in shipments)
+            {
+                <tr>
+                    @* Link opens the details page for this shipment *@
+                    <td><a href="track-shipment/@shipment.TrackingNumber">@shipment.TrackingNumber</a></td>
+                    <td>@shipment.Sender</td>
+                    <td>@shipment.Recipient</td>
+                    <td>@shipment.Status</td>
+                    <td>@shipment.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<ShipmentDto> shipments = new();
+    private string errorMessage = "";
+    private bool loading = true;
+
+    // Runs once when the page opens
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            shipments = await ShipmentService.GetMyShipmentsAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is not null)
+        {
+            // Backend answered with an error, the service already chose the message
+            errorMessage = ex.Message;
+        }
+        catch (HttpRequestException)
+        {
+            // No status code means Java could not be reached at all
+            errorMessage = "Could not reach the server. Please try again later.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

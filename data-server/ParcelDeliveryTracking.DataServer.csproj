@@ -7,10 +7,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Protobuf Include="../contracts/shipment.proto"
-                  ProtoRoot="../contracts"
-                  Link="Protos/shipment.proto"
-                  GrpcServices="Server" />
+        <Protobuf Include="../contracts/shipment.proto" ProtoRoot="../contracts" Link="Protos/shipment.proto" GrpcServices="Server" />
+        <Protobuf Include="../contracts/account.proto" ProtoRoot="../contracts" Link="Protos/account.proto" GrpcServices="Both" />
+        <Protobuf Include="../contracts/session.proto" ProtoRoot="../contracts" Link="Protos/session.proto" GrpcServices="Both" />
+        <Protobuf Include="../contracts/notification.proto" ProtoRoot="../contracts" Link="Protos/notification.proto" GrpcServices="Server" />
     </ItemGroup>
 
     <ItemGroup>
@@ -21,6 +21,7 @@
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+        <PackageReference Include="RabbitMQ.Client" Version="7.1.2" />
     </ItemGroup>
 
 </Project>

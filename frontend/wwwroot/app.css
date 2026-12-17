@@ -23,3 +23,13 @@ a {
 h1:focus {
     outline: none;
 }
+
+/* Field messages from <ValidationMessage> in forms (e.g. Register.razor) */
+.validation-message {
+    color: #dc3545;   /* Bootstrap's red, the same as text-danger and alert-danger */
+}
+
+/* Optional: red border around a field that failed validation */
+.invalid {
+    outline: 1px solid #dc3545;
+}

@@ -1,0 +1,9 @@
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=parcel_delivery_tracking;Username=postgres;Password=CHANGE_ME"
+  },
+  "DemoAccounts": {
+    "EmployeePassword": "",
+    "AdministratorPassword": ""
+  }
+}

@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info:
+  title: Account & Authentication contracts
+  version: S03-T05
+  description: >-
+    Java forwards credentials to C# through account.AccountService and manages opaque
+    server-side sessions through session.SessionService (SHA-256 token hashes, 30-minute sliding expiry).
+    Protected endpoints require `Authorization: Bearer <token>` and enforce backend role guards in Java.
+    Responses never include passwords or password hashes.
+    Each gRPC call has a 5 second deadline with no automatic retries.
+paths:
+  /api/accounts:
+    post:
+      tags: [Accounts]
+      operationId: registerCustomer
+      summary: Customer registration (public)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterCustomerRequest'
+      responses:
+        '201':
+          description: Customer account saved; role is always Customer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          description: Email is already registered
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '502':
+          $ref: '#/components/responses/DownstreamFailure'
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: Shared login (public)
+      description: >-
+        Verifies credentials via account.AccountService/Login and creates an opaque server-side
+        session via session.SessionService/CreateSession. Returns the raw token once plus account details.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login succeeded; returns opaque session token, expiry, and public account details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          description: Unknown email, wrong password, or inactive account
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '502':
+          $ref: '#/components/responses/DownstreamFailure'
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: Revoke current session (authenticated)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Session revoked immediately
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+  /api/auth/me:
+    get:
+      tags: [Authentication]
+      operationId: currentAccount
+      summary: Get current authenticated account (Customer, Employee, or Administrator)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current verified account details from the database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+  /api/admin/users/{userId}/sessions:
+    delete:
+      tags: [Administration]
+      operationId: revokeUserSessions
+      summary: Revoke all active sessions for a user (Administrator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      responses:
+        '204':
+          description: All sessions for the user were revoked
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/AuthUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    RegisterCustomerRequest:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, password]
+      properties:
+        fullName:
+          type: string
+          pattern: '\S'
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+          writeOnly: true
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+          format: password
+          writeOnly: true
+    AccountResponse:
+      type: object
+      additionalProperties: false
+      required: [id, fullName, email, role]
+      properties:
+        id:
+          type: integer
+          format: int32
+        fullName:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [Customer, Employee, Administrator]
+    LoginResponse:
+      type: object
+      additionalProperties: false
+      required: [token, expiresAt, account]
+      properties:
+        token:
+          type: string
+          description: Opaque server-side session token; send as Authorization Bearer token
+        expiresAt:
+          type: string
+          format: date-time
+        account:
+          $ref: '#/components/schemas/AccountResponse'
+    Problem:
+      type: object
+      required: [title, status, detail, instance]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+  responses:
+    InvalidInput:
+      description: Missing, malformed, or invalid input
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked session token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated user lacks required role
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    DownstreamFailure:
+      description: Downstream gRPC failure or timeout
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    AuthUnavailable:
+      description: Data server unavailable during session validation (fail closed)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

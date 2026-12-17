@@ -1,4 +1,8 @@
 @page "/create-shipment"
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@using Microsoft.AspNetCore.Components.Forms
+@using ParcelDeliveryTracking.Frontend.Components
 @using ParcelDeliveryTracking.Frontend.DTOs
 @using ParcelDeliveryTracking.Frontend.Services
 @inject IShipmentService ShipmentService
@@ -7,67 +11,367 @@
 
 <h1>Register shipment</h1>
 
-<div class="mb-3">
-    <label for="sender" class="form-label">Sender</label>
-    <input id="sender"
-           class="form-control"
-           @bind="request.Sender" />
-</div>
-
-<div class="mb-3">
-    <label for="recipient" class="form-label">Recipient</label>
-    <input id="recipient"
-           class="form-control"
-           @bind="request.Recipient" />
-</div>
-
-<button class="btn btn-primary" @onclick="RegisterShipmentAsync">
-    Register shipment
-</button>
-
-@if (successMessage != "")
+@if (!string.IsNullOrEmpty(successMessage))
 {
-    <div class="alert alert-success mt-3">
+    <div class="alert alert-success" role="status">
         @successMessage
     </div>
+
+    <button type="button"
+            class="btn btn-secondary mb-3"
+            @onclick="StartAnotherShipment">
+        Register another shipment
+    </button>
 }
 
-@if (errorMessage != "")
+@if (!string.IsNullOrEmpty(errorMessage))
 {
-    <div class="alert alert-danger mt-3">
+    <div class="alert alert-danger" role="alert">
         @errorMessage
     </div>
 }
 
-@code {
-    private CreateShipmentDto request = new CreateShipmentDto();
+@* Customer lookup is separate from shipment submission. *@
+<fieldset disabled="@(IsBusy || registered)">
+    <h2>Recipient customer account</h2>
 
+    <div class="mb-3">
+        <label for="customer-email" class="form-label">
+            Customer account email
+        </label>
+
+        @* Changing the search clears any previously selected account. *@
+        <input id="customer-email"
+               type="email"
+               class="form-control"
+               @bind="CustomerEmail"
+               @bind:event="oninput" />
+    </div>
+
+    <button type="button"
+            class="btn btn-outline-primary mb-3"
+            @onclick="FindCustomerAsync">
+        @(isSearching ? "Searching..." : "Find customer")
+    </button>
+
+    @if (!string.IsNullOrEmpty(lookupMessage))
+    {
+        <p role="status">@lookupMessage</p>
+    }
+
+    @if (foundCustomer is not null)
+    {
+        <div class="border rounded p-3 mb-3">
+            <p><strong>Name:</strong> @foundCustomer.FullName</p>
+            <p><strong>Email:</strong> @foundCustomer.Email</p>
+
+            @if (request.CustomerId == foundCustomer.Id)
+            {
+                <p class="text-success">Customer selected.</p>
+            }
+            else
+            {
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        @onclick="SelectCustomer">
+                    Use this customer
+                </button>
+            }
+        </div>
+    }
+</fieldset>
+
+@* The key recreates the form/validator when starting another shipment. *@
+<EditForm Model="request"
+          OnValidSubmit="RegisterShipmentAsync"
+          @key="request">
+
+    <ShipmentFormValidator />
+    <ValidationSummary />
+
+    <ValidationMessage For="() => request.CustomerId" />
+
+    <fieldset disabled="@(IsBusy || registered || saveUnconfirmed)">
+        <h2>Sender</h2>
+
+        <div class="mb-3">
+            <label for="sender-name" class="form-label">Full name</label>
+            <InputText id="sender-name"
+                       class="form-control"
+                       @bind-Value="request.Sender" />
+            <ValidationMessage For="() => request.Sender" />
+        </div>
+
+        <ContactFields Contact="request.SenderContact"
+                       IdPrefix="sender"
+                       Title="Sender contact" />
+
+        <h2>Recipient</h2>
+
+        <div class="mb-3">
+            <label for="recipient-name" class="form-label">
+                Delivery recipient name
+            </label>
+            <InputText id="recipient-name"
+                       class="form-control"
+                       @bind-Value="request.Recipient" />
+            <ValidationMessage For="() => request.Recipient" />
+        </div>
+
+        <ContactFields Contact="request.RecipientContact"
+                       IdPrefix="recipient"
+                       Title="Delivery contact" />
+
+        <h2>Parcel</h2>
+
+        <div class="mb-3">
+            <label for="parcel-description" class="form-label">
+                Description
+            </label>
+            <InputTextArea id="parcel-description"
+                           class="form-control"
+                           @bind-Value="request.ParcelDescription" />
+            <ValidationMessage For="() => request.ParcelDescription" />
+        </div>
+
+        <div class="mb-3">
+            <label for="weight" class="form-label">Weight (kg)</label>
+            <InputNumber id="weight"
+                         class="form-control"
+                         step="0.01"
+                         @bind-Value="request.Weight" />
+            <ValidationMessage For="() => request.Weight" />
+        </div>
+
+        <p>Dimensions are optional. Enter all three or leave them empty.</p>
+
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <label for="length" class="form-label">Length (cm)</label>
+                <InputNumber id="length"
+                             class="form-control"
+                             step="0.01"
+                             @bind-Value="request.LengthCm" />
+                <ValidationMessage For="() => request.LengthCm" />
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <label for="width" class="form-label">Width (cm)</label>
+                <InputNumber id="width"
+                             class="form-control"
+                             step="0.01"
+                             @bind-Value="request.WidthCm" />
+                <ValidationMessage For="() => request.WidthCm" />
+            </div>
+
+            <div class="col-md-4 mb-3">
+                <label for="height" class="form-label">Height (cm)</label>
+                <InputNumber id="height"
+                             class="form-control"
+                             step="0.01"
+                             @bind-Value="request.HeightCm" />
+                <ValidationMessage For="() => request.HeightCm" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            @(isSubmitting ? "Registering..." : "Register shipment")
+        </button>
+    </fieldset>
+</EditForm>
+
+@code {
+    private CreateShipmentDto request = new();
+    private CustomerLookupDto? foundCustomer;
+
+    private string customerEmail = "";
+    private string lookupMessage = "";
     private string successMessage = "";
     private string errorMessage = "";
 
-    private async Task RegisterShipmentAsync()
-    {
-        successMessage = "";
-        errorMessage = "";
+    private bool isSearching;
+    private bool isSubmitting;
+    private bool registered;
+    private bool saveUnconfirmed;
 
-        if (string.IsNullOrWhiteSpace(request.Sender) ||
-            string.IsNullOrWhiteSpace(request.Recipient))
+    private bool IsBusy => isSearching || isSubmitting;
+
+    private string CustomerEmail
+    {
+        get => customerEmail;
+        set
         {
-            errorMessage = "Please enter the sender and recipient";
+            if (customerEmail == value)
+            {
+                return;
+            }
+
+            customerEmail = value;
+
+            // Never retain an association after changing the lookup email.
+            foundCustomer = null;
+            request.CustomerId = null;
+            lookupMessage = "";
+        }
+    }
+
+    private async Task FindCustomerAsync()
+    {
+        if (IsBusy || registered)
+        {
             return;
         }
+
+        foundCustomer = null;
+        request.CustomerId = null;
+        lookupMessage = "";
+
+        if (string.IsNullOrWhiteSpace(customerEmail) ||
+            !new EmailAddressAttribute().IsValid(customerEmail.Trim()))
+        {
+            lookupMessage = "Please enter a valid customer email.";
+            return;
+        }
+
+        isSearching = true;
+
+        try
+        {
+            var result =
+                await ShipmentService.FindCustomerByEmailAsync(customerEmail);
+
+            if (result.IsSuccess && result.Value is not null)
+            {
+                foundCustomer = result.Value;
+                return;
+            }
+
+            lookupMessage = result.StatusCode switch
+            {
+                400 => "Please check the customer email.",
+                401 => "Please log in again.",
+                403 => "Only employees can look up customers.",
+                404 => "Customer lookup did not return a match.",
+                0 or 502 or 503 or 504 =>
+                    "Customer lookup is unavailable. Please try again later.",
+                _ => "Could not look up the customer."
+            };
+        }
+        finally
+        {
+            isSearching = false;
+        }
+    }
+
+    private void SelectCustomer()
+    {
+        if (foundCustomer is null || IsBusy || registered)
+        {
+            return;
+        }
+
+        request.CustomerId = foundCustomer.Id;
+
+        // Start with the account details, then enter the delivery address.
+        request.Recipient = foundCustomer.FullName;
+        request.RecipientContact.Email = foundCustomer.Email;
+
+        lookupMessage = "Customer confirmed. Enter the delivery details below.";
+    }
+
+    private async Task RegisterShipmentAsync()
+    {
+        // Prevent duplicate clicks, resubmitting a confirmed shipment,
+        // or blindly retrying a request with an uncertain save result.
+        if (IsBusy || registered || saveUnconfirmed)
+        {
+            return;
+        }
+
+        if (foundCustomer is null ||
+            request.CustomerId != foundCustomer.Id)
+        {
+            errorMessage = "Find and confirm the recipient customer first.";
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = "";
+        successMessage = "";
 
         try
         {
             ShipmentDto shipment =
                 await ShipmentService.CreateShipmentAsync(request);
 
+            if (string.IsNullOrWhiteSpace(shipment.TrackingNumber))
+            {
+                MarkSaveUnconfirmed();
+                return;
+            }
+
+            registered = true;
+
             successMessage =
-                $"Shipment registered. Tracking number: {shipment.TrackingNumber}";
+                $"Shipment registered. Tracking number: {shipment.TrackingNumber}. " +
+                $"Status: {shipment.Status}.";
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex)
         {
-            errorMessage = "Could not register shipment: " + ex.Message;
+            errorMessage = ex.StatusCode switch
+            {
+                HttpStatusCode.BadRequest =>
+                    "Please check the details. The customer must still be active.",
+                HttpStatusCode.Unauthorized =>
+                    "Your session is no longer valid. Please log in again.",
+                HttpStatusCode.Forbidden =>
+                    "Only employees can register shipments.",
+                HttpStatusCode.Conflict =>
+                    "The details conflict with existing data. Please check them.",
+                _ => ""
+            };
+
+            if (string.IsNullOrEmpty(errorMessage))
+            {
+                MarkSaveUnconfirmed();
+            }
         }
+        catch (OperationCanceledException)
+        {
+            MarkSaveUnconfirmed();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            MarkSaveUnconfirmed();
+        }
+        catch (InvalidOperationException)
+        {
+            MarkSaveUnconfirmed();
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void MarkSaveUnconfirmed()
+    {
+        saveUnconfirmed = true;
+        errorMessage =
+            "The registration result could not be confirmed. " +
+            "Check the saved shipments with your team before submitting again, " +
+            "to avoid creating a duplicate.";
+    }
+
+    private void StartAnotherShipment()
+    {
+        request = new CreateShipmentDto();
+        foundCustomer = null;
+        customerEmail = "";
+        lookupMessage = "";
+        successMessage = "";
+        errorMessage = "";
+        registered = false;
+        saveUnconfirmed = false;
     }
 }

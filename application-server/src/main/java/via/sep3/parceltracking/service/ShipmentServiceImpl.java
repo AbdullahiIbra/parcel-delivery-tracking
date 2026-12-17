@@ -1,112 +1,160 @@
 package via.sep3.parceltracking.service;
 
-import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
-import io.grpc.StatusRuntimeException;
-import jakarta.annotation.PreDestroy;
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import shipment.ShipmentServiceGrpc;
+import via.sep3.parceltracking.client.GrpcShipmentDataClient;
 import via.sep3.parceltracking.dto.CreateShipmentRequest;
+import via.sep3.parceltracking.dto.DistributionCenterDto;
+import via.sep3.parceltracking.dto.RecordMovementRequest;
 import via.sep3.parceltracking.dto.ShipmentResponse;
+import via.sep3.parceltracking.dto.StatusHistoryEntryDto;
+import via.sep3.parceltracking.exception.ForbiddenException;
 import via.sep3.parceltracking.exception.InvalidTransitionException;
 import via.sep3.parceltracking.exception.ShipmentNotFoundException;
+import via.sep3.parceltracking.exception.UnauthorizedException;
+import via.sep3.parceltracking.messaging.IMessagePublisher;
+import via.sep3.parceltracking.messaging.ShipmentStatusChangedEvent;
+import via.sep3.parceltracking.security.CurrentUser;
+import via.sep3.parceltracking.security.Role;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 @Service
-public class ShipmentServiceImpl implements ShipmentService {
+public class ShipmentServiceImpl implements ShipmentService
+{
 
     private static final Map<String, Set<String>> NEXT = Map.of(
-            "Registered", Set.of("In Transit"),
-            "In Transit", Set.of("Out for Delivery"),
-            "Out for Delivery", Set.of("Delivered"),
-            "Delivered", Set.of()
+        "Registered", Set.of("In Transit"),
+        "In Transit", Set.of("Out for Delivery"),
+        "Out for Delivery", Set.of("Delivered"),
+        "Delivered", Set.of()
     );
 
-    private final ManagedChannel channel;
-    private final ShipmentServiceGrpc.ShipmentServiceBlockingStub stub;
+    private static final Logger log =
+        LoggerFactory.getLogger(ShipmentServiceImpl.class);
+
+    private final GrpcShipmentDataClient client;
+    private final IMessagePublisher publisher;
 
     public ShipmentServiceImpl(
-            @Value("${grpc.server.host:localhost}") String host,
-            @Value("${grpc.server.port:5187}") int port) {
-        channel = ManagedChannelBuilder.forAddress(host, port)
-                .usePlaintext()
-                .build();
-
-        stub = ShipmentServiceGrpc.newBlockingStub(channel);
+        GrpcShipmentDataClient client,
+        IMessagePublisher publisher) {
+        this.client = client;
+        this.publisher = publisher;
     }
 
-    @PreDestroy
-    public void shutdown() {
-        channel.shutdown();
+    @Override public ShipmentResponse create(CreateShipmentRequest request)
+    {
+        return client.createShipment(request);
+    }
+
+    @Override public ShipmentResponse findById(String trackingNumber,
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
+            throw new UnauthorizedException("Authentication required");
+        }
+
+        ShipmentResponse shipment = client.getShipment(trackingNumber);
+        enforceReadAccess(shipment, currentUser);
+        return shipment;
     }
 
     @Override
-    public ShipmentResponse create(CreateShipmentRequest request) {
-        try {
-            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .createShipment(shipment.CreateShipmentRequest.newBuilder()
-                            .setSender(request.sender())
-                            .setRecipient(request.recipient())
-                            .build()));
-        } catch (StatusRuntimeException exception) {
-            throw error(exception, "");
+    public List<StatusHistoryEntryDto> findHistoryById(
+        String trackingNumber, CurrentUser currentUser) {
+        return findById(trackingNumber, currentUser).history();
+    }
+
+    @Override public List<ShipmentResponse> findMyShipments(
+        CurrentUser currentUser)
+    {
+        if (currentUser == null)
+        {
+            throw new UnauthorizedException("Authentication required");
         }
+
+        if (currentUser.role() != Role.CUSTOMER) {
+            throw new ForbiddenException("Only customers can access their own shipment list");
+        }
+
+        return client.listCustomerShipments(currentUser.id()).stream()
+            .filter(shipment -> Objects.equals(shipment.customerId(), currentUser.id()))
+            .toList();
+    }
+
+    @Override public List<ShipmentResponse> search(String query, String status)
+    {
+        return client.searchShipments(query, status);
+    }
+
+    @Override public List<DistributionCenterDto> listActiveCenters()
+    {
+        return client.listActiveCenters();
+    }
+
+    @Override public List<DistributionCenterDto> listAllCenters()
+    {
+        return client.listAllCenters();
     }
 
     @Override
-    public ShipmentResponse findById(String trackingNumber) {
-        try {
-            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .getShipment(shipment.GetShipmentRequest.newBuilder()
-                            .setTrackingNumber(trackingNumber)
-                            .build()));
-        } catch (StatusRuntimeException exception) {
-            throw error(exception, trackingNumber);
-        }
+    public ShipmentResponse recordMovement(
+        String trackingNumber, RecordMovementRequest request) {
+        return client.recordMovement(trackingNumber, request);
     }
 
     @Override
     public ShipmentResponse updateStatus(String trackingNumber, String status) {
-        ShipmentResponse existing = findById(trackingNumber);
+        ShipmentResponse existing = client.getShipment(trackingNumber);
 
         if (!NEXT.getOrDefault(existing.status(), Set.of()).contains(status)) {
             throw new InvalidTransitionException(existing.status(), status);
         }
 
-        try {
-            return convert(stub.withDeadlineAfter(5, TimeUnit.SECONDS)
-                    .updateShipmentStatus(shipment.UpdateShipmentStatusRequest.newBuilder()
-                            .setTrackingNumber(trackingNumber)
-                            .setStatus(status)
-                            .build()));
-        } catch (StatusRuntimeException exception) {
-            throw error(exception, trackingNumber);
+        var result = client.updateShipmentStatus(trackingNumber, status);
+        var updated = result.shipment();
+        var saved = result.savedStatusChange();
+
+        if (updated.customerId() != null) {
+            try {
+                publisher.publishStatusChanged(ShipmentStatusChangedEvent.create(
+                    Instant.parse(saved.getOccurredAt()),
+                    saved.getTrackingEventId(),
+                    saved.getShipmentId(),
+                    updated.trackingNumber(),
+                    updated.customerId(),
+                    saved.getOldStatus().toUpperCase(Locale.ROOT).replace(' ', '_'),
+                    updated.status().toUpperCase(Locale.ROOT).replace(' ', '_')
+                ));
+            } catch (RuntimeException exception) {
+                log.error("Status saved but publication failed", exception);
+            }
+        }
+
+        return updated;
+    }
+
+    private static void enforceReadAccess(
+        ShipmentResponse shipment, CurrentUser currentUser) {
+        if (currentUser.role() == Role.CUSTOMER &&
+            !Objects.equals(shipment.customerId(), currentUser.id())) {
+            //404 instead of 403: a customer can't tell "not yours" form "doesn't exist"
+            throw new ShipmentNotFoundException(shipment.trackingNumber());
         }
     }
 
-    private ShipmentResponse convert(shipment.ShipmentResponse response) {
-        return new ShipmentResponse(
-                response.getTrackingNumber(),
-                response.getSender(),
-                response.getRecipient(),
-                response.getStatus(),
-                response.getCreatedAt()
-        );
-    }
-
-    private RuntimeException error(StatusRuntimeException exception, String trackingNumber) {
-        if (exception.getStatus().getCode() == io.grpc.Status.Code.NOT_FOUND) {
-            return new ShipmentNotFoundException(trackingNumber);
-        }
-
-        if (exception.getStatus().getCode() == io.grpc.Status.Code.INVALID_ARGUMENT) {
-            return new IllegalArgumentException(exception.getStatus().getDescription());
-        }
-
-        return exception;
+    @Override
+    public DistributionCenterDto setCenterActive(int centerId, boolean active)
+    {
+        //rules live in C#, the controller checks the role is admin
+        return client.setCenterActive(centerId, active);
     }
 }

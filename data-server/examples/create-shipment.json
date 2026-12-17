@@ -1,0 +1,17 @@
+{
+  "sender": "Demo Sender",
+  "senderContact": {
+    "streetAddress": "12 Example Street", "postalCode": "8700",
+    "city": "Horsens", "country": "Denmark", "email": "sender@example.invalid"
+  },
+  "recipient": "Demo Recipient",
+  "recipientContact": {
+    "streetAddress": "34 Example Road", "postalCode": "8000",
+    "city": "Aarhus", "country": "Denmark", "email": "recipient@example.invalid"
+  },
+  "parcelDescription": "Two paperback books",
+  "weight": 1.25,
+  "lengthCm": 24,
+  "widthCm": 16,
+  "heightCm": 8
+}

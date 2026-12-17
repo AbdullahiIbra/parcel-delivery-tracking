@@ -5,30 +5,161 @@ option csharp_namespace = "ParcelDeliveryTracking.DataServer.Protos";
 
 package shipment;
 
+// Internal data-server service; Java enforces authentication, roles and ownership.
+// Java uses a 5 second deadline per call with no automatic retries.
+// INVALID_ARGUMENT -> REST 400, NOT_FOUND -> REST 404, FAILED_PRECONDITION -> REST 409
 service ShipmentService {
+  // C# rejects blank sender or recipient with INVALID_ARGUMENT and trims both.
+  // Creates a tracking number, sets status to Registered and saves initial history.
   rpc CreateShipment (CreateShipmentRequest) returns (ShipmentResponse);
+
+  // Exact text lookup with no trimming or format check, missing result -> NOT_FOUND.
+  // Returns shipment details and chronologically ordered timestamped history.
   rpc GetShipment (GetShipmentRequest) returns (ShipmentResponse);
+
+  // Returns all shipments owned by the given customer_id (newest first) with ordered history.
+  rpc ListCustomerShipments (ListCustomerShipmentsRequest) returns (ShipmentListResponse);
+
+  // Employee lookup: returns shipments (newest first) with optional text and status filters.
+  rpc SearchShipments (SearchShipmentsRequest) returns (ShipmentListResponse);
+
+  // Returns active centers in ID order
+  rpc ListActiveCenters (ListActiveCentersRequest) returns (CenterListResponse);
+
+  //returns all centers active and inactive in ID order (admin list)
+  //java allows only admin to call it
+  rpc ListAllCenters (ListAllCentersRequest) returns (CenterListResponse);
+  
+  //activates or deactivates one center (admin only)
+  // C# locks the center row, so it waits for movements in progress at that center.
+  // Setting the state the center already has succeeds without changing anything.
+  // INVALID_ARGUMENT: center_id is not positive
+  // NOT_FOUND: the center does not exist
+  // FAILED_PRECONDITION: deactivating while shipments are currently at the center
+  rpc SetCenterActive (SetCenterActiveRequest) returns (CenterSummary);
+  
+  // C# locks the shipment before checking its status and current center
+  // INVALID_ARGUMENT: invalid input or an unknown or inactive center
+  // NOT_FOUND: the shipment does not exist
+  // FAILED_PRECONDITION: the status does not allow the move, the shipment is already
+  // at a center on arrival, or it is not at the selected center on departure
+  rpc RecordMovement (RecordMovementRequest) returns (ShipmentResponse);
+
+  // C# looks up first: NOT_FOUND precedes INVALID_ARGUMENT for an unknown status.
+  // Java checks allowed status transitions before calling this RPC.
   rpc UpdateShipmentStatus (UpdateShipmentStatusRequest) returns (ShipmentResponse);
 }
 
+// Sender and recipient names are required and nonblank.
 message CreateShipmentRequest {
   string sender = 1;
   string recipient = 2;
+  // Returns INVALID_ARGUMENT if the supplied customer_id does not belong to an active customer.
+  optional int32 customer_id = 3;
+  ContactDetails sender_contact = 4;
+  ContactDetails recipient_contact = 5;
+  string parcel_description = 6;
+  // Measurements have up to two decimal places. Dimensions are in centimeters.
+  optional double weight = 7;
+  optional double length_cm = 8;
+  optional double width_cm = 9;
+  optional double height_cm = 10;
+}
+
+message ContactDetails {
+  string street_address = 1;
+  string postal_code = 2;
+  string city = 3;
+  string country = 4;
+  string email = 5;
+  string phone_number = 6;
 }
 
 message GetShipmentRequest {
   string tracking_number = 1;
 }
 
-message UpdateShipmentStatusRequest {
-  string tracking_number = 1;
+message ListCustomerShipmentsRequest {
+  int32 customer_id = 1;
+}
+
+message SearchShipmentsRequest {
+  string query = 1;
   string status = 2;
 }
 
+message ListActiveCentersRequest {}
+
+//empty request, RPC always returns every center
+message ListAllCentersRequest {}
+
+message SetCenterActiveRequest{
+  int32 center_id = 1;
+  //true = activate, false = deactivate
+  bool is_active = 2;
+}
+
+message CenterSummary {
+  int32 id = 1;
+  string name = 2;
+  //always true in ListActiveCenters, real state in ListAllCenters
+  bool is_active = 3;
+}
+
+message CenterListResponse {
+  repeated CenterSummary centers = 1;
+}
+
+message RecordMovementRequest {
+  string tracking_number = 1;
+  // Arrival or Departure
+  string movement_type = 2;
+  int32 center_id = 3;
+}
+
+message UpdateShipmentStatusRequest {
+  string tracking_number = 1;
+  // Exactly Registered, In Transit, Out for Delivery or Delivered
+  string status = 2;
+}
+
+message StatusHistoryEntry {
+  string status = 1;
+  // UTC timestamp in ISO-8601 format
+  string timestamp = 2;
+  string event_type = 3;
+  optional int32 center_id = 4;
+}
+
+// Core fields (1-5) are always populated; optional detail fields are set when stored.
 message ShipmentResponse {
+  // Server-generated tracking number: 32 lowercase hexadecimal characters
   string tracking_number = 1;
   string sender = 2;
   string recipient = 3;
   string status = 4;
+  // Shipment creation time in UTC
   string created_at = 5;
+  optional int32 customer_id = 6;
+  ContactDetails sender_contact = 7;
+  ContactDetails recipient_contact = 8;
+  string parcel_description = 9;
+  optional double weight = 10;
+  optional double length_cm = 11;
+  optional double width_cm = 12;
+  optional double height_cm = 13;
+  // Chronologically ordered status history (oldest -> latest)
+  repeated StatusHistoryEntry history = 14;
+  optional int32 current_center_id = 15;
+  SavedStatusChange saved_status_change = 16;
+}
+message SavedStatusChange {
+  int32 shipment_id = 1;
+  int32 tracking_event_id = 2;
+  string old_status = 3;
+  string occurred_at = 4;
+}
+
+message ShipmentListResponse {
+  repeated ShipmentResponse shipments = 1;
 }
